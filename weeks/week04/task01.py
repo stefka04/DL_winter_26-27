@@ -12,5 +12,5 @@ def main() -> int:
     print(f"{(a + b) = }")
     print(f"{(a * b) = }")
     print(f"{(a * b + c) = }")
-    
+
     return 0
