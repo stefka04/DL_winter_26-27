@@ -1,0 +1,32 @@
+digraph {
+	graph [rankdir=LR]
+	"x2*w2" [label="{ x2*w2 | data: 0.0000 | grad: 0.5000 }" shape=record]
+	"x2*w2*" [label="*"]
+	"x2*w2*" -> "x2*w2"
+	"x1*w1 + x2*w2" [label="{ x1*w1 + x2*w2 | data: -6.0000 | grad: 0.5000 }" shape=record]
+	"x1*w1 + x2*w2+" [label="+"]
+	"x1*w1 + x2*w2+" -> "x1*w1 + x2*w2"
+	logit [label="{ logit | data: 0.8814 | grad: 0.5000 }" shape=record]
+	"logit+" [label="+"]
+	"logit+" -> logit
+	o [label="{ o | data: 0.7071 | grad: 1.0000 }" shape=record]
+	otanh [label=tanh]
+	otanh -> o
+	b [label="{ b | data: 6.8814 | grad: 0.5000 }" shape=record]
+	"x1*w1" [label="{ x1*w1 | data: -6.0000 | grad: 0.5000 }" shape=record]
+	"x1*w1*" [label="*"]
+	"x1*w1*" -> "x1*w1"
+	x1 [label="{ x1 | data: 2.0000 | grad: -1.5000 }" shape=record]
+	w2 [label="{ w2 | data: 1.0000 | grad: 0.0000 }" shape=record]
+	w1 [label="{ w1 | data: -3.0000 | grad: 1.0000 }" shape=record]
+	x2 [label="{ x2 | data: 0.0000 | grad: 0.5000 }" shape=record]
+	x1 -> "x1*w1*"
+	x2 -> "x2*w2*"
+	logit -> otanh
+	w2 -> "x2*w2*"
+	w1 -> "x1*w1*"
+	"x1*w1 + x2*w2" -> "logit+"
+	b -> "logit+"
+	"x2*w2" -> "x1*w1 + x2*w2+"
+	"x1*w1" -> "x1*w1 + x2*w2+"
+}

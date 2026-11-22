@@ -41,7 +41,7 @@ class Value:
         return self * other
 
     def tanh(self):
-        tanh_res = functional.tanh(np.array([self.data]))[0]
+        tanh_res = functional.tanh(np.array([self.data])).tolist()[0]
         result = Value(tanh_res)
         result._op = "tanh"
         result._prev = {self}

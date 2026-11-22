@@ -18,7 +18,7 @@ def main() -> int:
     logit.label = "logit"
     o = logit.tanh()
     o.label = "o"
-    
+
     print(f"{o = }")
 
     dot = graph.draw_dot(o)
