@@ -15,6 +15,7 @@ def main() -> int:
     sum_res.label = "x1*w1 + x2*w2"
     b = Value(6.8813735870195432, label="b")
     logit = sum_res + b
+    logit.label = "logit"
 
     print(f"{logit = }")
 
@@ -23,5 +24,5 @@ def main() -> int:
     print(type(svg_bytes).__name__)
     print(svg_bytes[:15])
 
-    # dot.render("w4_t7_perceptron_logit", format="svg", view=True)
+    dot.render("w4_t7_perceptron_logit", format="svg", view=True)
     return 0

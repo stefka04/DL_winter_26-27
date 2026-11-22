@@ -1,28 +1,28 @@
 digraph {
 	graph [rankdir=LR]
-	"" [label="{  | data: 0.8814 | grad: 0.0000 }" shape=record]
-	"+" [label="+"]
-	"+" -> ""
-	"x1*w1 + x2*w2" [label="{ x1*w1 + x2*w2 | data: -6.0000 | grad: 0.0000 }" shape=record]
-	"x1*w1 + x2*w2+" [label="+"]
-	"x1*w1 + x2*w2+" -> "x1*w1 + x2*w2"
 	"x1*w1" [label="{ x1*w1 | data: -6.0000 | grad: 0.0000 }" shape=record]
 	"x1*w1*" [label="*"]
 	"x1*w1*" -> "x1*w1"
+	b [label="{ b | data: 6.8814 | grad: 0.0000 }" shape=record]
 	w2 [label="{ w2 | data: 1.0000 | grad: 0.0000 }" shape=record]
 	"x2*w2" [label="{ x2*w2 | data: 0.0000 | grad: 0.0000 }" shape=record]
 	"x2*w2*" [label="*"]
 	"x2*w2*" -> "x2*w2"
-	b [label="{ b | data: 6.8814 | grad: 0.0000 }" shape=record]
 	x1 [label="{ x1 | data: 2.0000 | grad: 0.0000 }" shape=record]
+	"x1*w1 + x2*w2" [label="{ x1*w1 + x2*w2 | data: -6.0000 | grad: 0.0000 }" shape=record]
+	"x1*w1 + x2*w2+" [label="+"]
+	"x1*w1 + x2*w2+" -> "x1*w1 + x2*w2"
 	w1 [label="{ w1 | data: -3.0000 | grad: 0.0000 }" shape=record]
+	logit [label="{ logit | data: 0.8814 | grad: 0.0000 }" shape=record]
+	"logit+" [label="+"]
+	"logit+" -> logit
 	x2 [label="{ x2 | data: 0.0000 | grad: 0.0000 }" shape=record]
-	b -> "+"
-	x2 -> "x2*w2*"
-	w2 -> "x2*w2*"
-	x1 -> "x1*w1*"
-	"x1*w1 + x2*w2" -> "+"
 	"x2*w2" -> "x1*w1 + x2*w2+"
 	"x1*w1" -> "x1*w1 + x2*w2+"
+	x1 -> "x1*w1*"
+	w2 -> "x2*w2*"
+	"x1*w1 + x2*w2" -> "logit+"
+	x2 -> "x2*w2*"
+	b -> "logit+"
 	w1 -> "x1*w1*"
 }
