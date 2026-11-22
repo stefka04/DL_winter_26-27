@@ -10,9 +10,13 @@ def main() -> int:
 
     print(f"{d = }")
     print(f"{d._op = }")
-    print(f"d._prev = { [ el.data for el in sorted(d._prev, key=lambda el: el.data, reverse=True) ]}")
+    print(
+        f"d._prev = {[el.data for el in sorted(d._prev, key=lambda el: el.data, reverse=True)]}"
+    )
     print(f"{e = }")
     print(f"{e._op = }")
-    print(f"e._prev{ [ el.data for el in sorted(e._prev, key=lambda el: el.data, reverse=True) ]}")
+    print(
+        f"e._prev{[el.data for el in sorted(e._prev, key=lambda el: el.data, reverse=True)]}"
+    )
 
     return 0

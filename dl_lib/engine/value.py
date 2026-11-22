@@ -1,8 +1,10 @@
 class Value:
-    def __init__(self, data: float):
+    def __init__(self, data: float, label: str = ""):
         self.data = data
         self._prev = set()
         self._op = None
+        self.label = label
+        self.grad = 0.0
 
     def __repr__(self) -> str:
         return f"Value(data={self.data})"

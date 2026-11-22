@@ -1,0 +1,16 @@
+digraph {
+	graph [rankdir=LR]
+	b [label="{ b | data: -3.0000 | grad: 0.0000 }" shape=record]
+	d [label="{ d | data: 4.0000 | grad: 0.0000 }" shape=record]
+	"d+" [label="+"]
+	"d+" -> d
+	a [label="{ a | data: 2.0000 | grad: 0.0000 }" shape=record]
+	e [label="{ e | data: -6.0000 | grad: 0.0000 }" shape=record]
+	"e*" [label="*"]
+	"e*" -> e
+	c [label="{ c | data: 10.0000 | grad: 0.0000 }" shape=record]
+	e -> "d+"
+	c -> "d+"
+	a -> "e*"
+	b -> "e*"
+}
