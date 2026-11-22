@@ -1,3 +1,8 @@
+import numpy as np
+
+from dl_lib.activations import functional
+
+
 class Value:
     def __init__(self, data: float, label: str = ""):
         self.data = data
@@ -34,3 +39,11 @@ class Value:
 
     def __rmul__(self, other):
         return self * other
+
+    def tanh(self):
+        tanh_res = functional.tanh(np.array([self.data]))[0]
+        result = Value(tanh_res)
+        result._op = "tanh"
+        result._prev = {self}
+
+        return result
