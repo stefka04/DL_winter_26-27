@@ -10,6 +10,7 @@ class Value:
         self._op = None
         self.label = label
         self.grad = 0.0
+        self._backward = lambda: None
 
     def __repr__(self) -> str:
         return f"Value(data={self.data})"
@@ -21,6 +22,12 @@ class Value:
         result = Value(self.data + other.data)
         result._prev = {self, other}
         result._op = "+"
+
+        def _backward():
+            self.grad += result.grad
+            other.grad += result.grad
+
+        result._backward = _backward
 
         return result
 
@@ -35,6 +42,12 @@ class Value:
         result._prev = {self, other}
         result._op = "*"
 
+        def _backward():
+            self.grad += other.data * result.grad
+            other.grad += self.data * result.grad
+
+        result._backward = _backward
+
         return result
 
     def __rmul__(self, other):
@@ -46,4 +59,19 @@ class Value:
         result._op = "tanh"
         result._prev = {self}
 
+        def _backward():
+            self.grad += result.grad * (1 - result.data**2)
+
+        result._backward = _backward
+
         return result
+
+    def backward(self):
+        self.grad = 1.0
+        from dl_lib.engine.graph import top_sort
+
+        top_sort_order = top_sort(self)
+        reversed_top_sort_order = top_sort_order[::-1]
+
+        for node in reversed_top_sort_order:
+            node._backward()

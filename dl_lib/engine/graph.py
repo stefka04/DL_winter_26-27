@@ -37,3 +37,22 @@ def draw_dot(root: Value) -> graphviz.Digraph:
         dot.edge(child.label, f"{parent.label}{parent._op}")
 
     return dot
+
+
+def top_sort_dfs_helper(node: Value, visited: list, stack: list):
+    visited.append(node)
+
+    for child in node._prev:
+        if child not in visited:
+            top_sort_dfs_helper(child, visited, stack)
+
+    stack.append(node)
+
+
+def top_sort(root: Value) -> list:
+    visited = []
+    stack = []
+
+    top_sort_dfs_helper(root, visited, stack)
+
+    return stack
