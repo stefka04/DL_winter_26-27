@@ -53,6 +53,46 @@ class Value:
     def __rmul__(self, other):
         return self * other
 
+    def __pow__(self, power):
+        result = Value(self.data**power)
+        result._prev = {self}
+        result._op = "**"
+
+        def _backward():
+            self.grad += power * (self.data ** (power - 1))
+
+        result._backward = _backward
+
+        return result
+
+    def __truediv__(self, other):
+        if not isinstance(other, Value):
+            other = Value(other)
+
+        result = Value(self.data / other.data)
+        result._prev = {self, other}
+        result._op = "/"
+
+        def _backward():
+            self.grad += 1 / other.data
+            other.grad += self.data * (-1 / (other.data**2))
+
+        result._backward = _backward
+
+        return result
+
+    def exp(self):
+        result = Value(np.exp(self.data))
+        result._prev = {self}
+        result._op = "exp"
+
+        def _backward():
+            self.grad += np.exp(self.data)
+
+        result._backward = _backward
+
+        return result
+
     def tanh(self):
         tanh_res = functional.tanh(np.array([self.data])).tolist()[0]
         result = Value(tanh_res)
