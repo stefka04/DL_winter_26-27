@@ -321,6 +321,21 @@ class TestTrueDiv(unittest.TestCase):
         # Assert
         self.assertEqual(actual, expected)
 
+    def test_when_backward_called_then_operand_gradient_hand_calculation(self):
+        # Arrange
+        a = Value(4.0)
+        b = Value(2.0)
+        out = a / b
+        expected_a_grad = 1 / 2.0
+        expected_b_grad = 4.0 * (-1 / (2.0**2.0))
+
+        # Act
+        out.backward()
+
+        # Assert
+        self.assertEqual(a.grad, expected_a_grad)
+        self.assertEqual(b.grad, expected_b_grad)
+
 
 class TestExp(unittest.TestCase):
     def test_when_called_then_data_matches_hand_calculation(self):
