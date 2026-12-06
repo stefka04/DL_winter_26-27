@@ -45,3 +45,31 @@ class Layer:
             result += n.parameters()
 
         return result
+
+
+class MLP:
+    def __init__(self, n_inputs: int, n_outputs: list, rng=None):
+        if rng is not None:
+            self.rng = rng
+        else:
+            self.rng = random.Random(42)
+
+        self.layers = []
+        self.layers.append(Layer(n_inputs, n_outputs[0], self.rng))
+        for i in np.arange(1, len(n_outputs)):
+            self.layers.append(Layer(n_outputs[i - 1], n_outputs[i], self.rng))
+
+    def __call__(self, x) -> list | Value:
+        prev_output = self.layers[0](x)
+        for i in np.arange(1, len(self.layers)):
+            prev_output = self.layers[i](prev_output)
+
+        return prev_output if len(prev_output) != 1 else prev_output[0]
+
+    def parameters(self):
+        result = []
+
+        for l in self.layers:
+            result += l.parameters()
+
+        return result
