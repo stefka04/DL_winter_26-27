@@ -17,7 +17,7 @@ class Neuron:
         self.b = Value(self.rng.uniform(-1, 1))
 
     def __call__(self, x: list) -> Value:
-        z = Value(self.b.data)
+        z = self.b
         for i in np.arange(len(x)):
             z += x[i] * self.w[i]
 
@@ -25,3 +25,23 @@ class Neuron:
 
     def parameters(self) -> list:
         return list(self.w) + [self.b]
+
+
+class Layer:
+    def __init__(self, n_inputs: int, n_outputs: int, rng=None):
+        if rng is not None:
+            self.rng = rng
+        else:
+            self.rng = random.Random(42)
+        self.neurons = [Neuron(n_inputs, self.rng) for i in np.arange(n_outputs)]
+
+    def __call__(self, x: list) -> list:
+        return [n(x) for n in self.neurons]
+
+    def parameters(self) -> list:
+        result = []
+
+        for n in self.neurons:
+            result += n.parameters()
+
+        return result
