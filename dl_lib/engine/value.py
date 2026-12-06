@@ -59,7 +59,7 @@ class Value:
         result._op = "**"
 
         def _backward():
-            self.grad += power * (self.data ** (power - 1))
+            self.grad += result.grad * power * (self.data ** (power - 1))
 
         result._backward = _backward
 
@@ -74,8 +74,8 @@ class Value:
         result._op = "/"
 
         def _backward():
-            self.grad += 1 / other.data
-            other.grad += self.data * (-1 / (other.data**2))
+            self.grad += result.grad * (1 / other.data)
+            other.grad += result.grad * self.data * (-1 / (other.data**2))
 
         result._backward = _backward
 
@@ -87,7 +87,7 @@ class Value:
         result._op = "exp"
 
         def _backward():
-            self.grad += np.exp(self.data)
+            self.grad += result.grad * np.exp(self.data)
 
         result._backward = _backward
 
