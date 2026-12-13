@@ -23,3 +23,6 @@ class Module:
         self.training = False
 
         return self
+
+    def parameters(self) -> list:
+        return []

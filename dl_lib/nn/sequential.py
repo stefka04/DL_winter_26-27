@@ -32,3 +32,11 @@ class Sequential(Module):
         super().eval()
         self.modules = [module.eval() for module in self.modules]
         return self
+
+    def parameters(self) -> list:
+        result = []
+
+        for module in self.modules:
+            result += module.parameters()
+
+        return result
