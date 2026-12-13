@@ -45,29 +45,27 @@ def train(
             lambda w: dataset_loss_xor(x, y_true, model, loss, hidden_weights=w),
             model.hidden_weights,
         )
-        model.hidden_weights = perceptron_functional.gradient_descent_step(
-            model.hidden_weights, grad_hidden_weights, learning_rate
-        )
-
         grad_hidden_bias = perceptron_functional.numerical_gradient(
             lambda b: dataset_loss_xor(x, y_true, model, loss, hidden_bias=b),
             model.hidden_bias,
         )
-        model.hidden_bias = perceptron_functional.gradient_descent_step(
-            model.hidden_bias, grad_hidden_bias, learning_rate
-        )
-
         grad_output_weights = perceptron_functional.numerical_gradient(
             lambda w: dataset_loss_xor(x, y_true, model, loss, output_weights=w),
             model.output_weights,
         )
-        model.output_weights = perceptron_functional.gradient_descent_step(
-            model.output_weights, grad_output_weights, learning_rate
-        )
-
         grad_output_bias = perceptron_functional.numerical_gradient(
             lambda b: dataset_loss_xor(x, y_true, model, loss, output_bias=b),
             np.array([model.output_bias]),
+        )
+
+        model.hidden_weights = perceptron_functional.gradient_descent_step(
+            model.hidden_weights, grad_hidden_weights, learning_rate
+        )
+        model.hidden_bias = perceptron_functional.gradient_descent_step(
+            model.hidden_bias, grad_hidden_bias, learning_rate
+        )
+        model.output_weights = perceptron_functional.gradient_descent_step(
+            model.output_weights, grad_output_weights, learning_rate
         )
         model.output_bias = perceptron_functional.gradient_descent_step(
             model.output_bias, grad_output_bias, learning_rate
