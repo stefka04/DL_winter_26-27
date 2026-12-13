@@ -14,3 +14,9 @@ class Tanh(Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         result = functional.tanh(x.numpy())
         return torch.from_numpy(result)
+
+
+class ReLU(Module):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        result = functional.relu(x.numpy())
+        return torch.from_numpy(result)
