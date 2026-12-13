@@ -9,7 +9,7 @@ def initialize_weights(low, high, size, seed=42) -> np.ndarray:
 
 
 def numerical_gradient(loss_func, params) -> np.ndarray:
-    grad = np.zeros_like(params)
+    grad = np.zeros_like(params, dtype=float)
     eps = 0.0000001
     start_loss = loss_func(params)
 
