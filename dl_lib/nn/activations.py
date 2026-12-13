@@ -1,29 +1,26 @@
 import torch
 
-from dl_lib.activations import functional
 from dl_lib.nn.module import Module
 
 
 class Sigmoid(Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        result = functional.sigmoid(x.numpy())
-        return torch.from_numpy(result)
+        return 1 / (1 + torch.exp(-x))
 
 
 class Tanh(Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        result = functional.tanh(x.numpy())
-        return torch.from_numpy(result)
+        return (torch.exp(x) - torch.exp(-x)) / (torch.exp(x) + torch.exp(-x))
 
 
 class ReLU(Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        result = functional.relu(x.numpy())
-        return torch.from_numpy(result)
+        return torch.max(torch.zeros_like(x), x)
 
 
 class LeakyReLU(Module):
     def __init__(self, negative_slope: float = 0.01):
+        super().__init__()
         self.negative_slope = negative_slope
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
