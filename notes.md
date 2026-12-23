@@ -196,6 +196,29 @@
       - [Task 10](#task-10-8)
     - [MobileNet-style efficiency applied to U-Net](#mobilenet-style-efficiency-applied-to-u-net)
       - [Task 11](#task-11-7)
+  - [Week 11 - Neural Style Transfer](#week-11---neural-style-transfer)
+    - [Task 01](#task-01-10)
+    - [Task 02](#task-02-10)
+    - [Task 03](#task-03-10)
+    - [Task 04](#task-04-10)
+    - [Task 05](#task-05-10)
+    - [Task 06](#task-06-10)
+    - [Task 07](#task-07-10)
+    - [Task 08](#task-08-10)
+    - [Task 09](#task-09-10)
+    - [Task 10](#task-10-9)
+  - [Week 12 - Recurrent Neural Networks](#week-12---recurrent-neural-networks)
+    - [Sequential data](#sequential-data)
+      - [Task 01](#task-01-11)
+    - [The Elman cell](#the-elman-cell)
+      - [Task 02](#task-02-11)
+      - [Task 03](#task-03-11)
+    - [The GRU cell](#the-gru-cell)
+      - [Task 04](#task-04-11)
+      - [Task 05](#task-05-11)
+    - [The LSTM cell](#the-lstm-cell)
+      - [Task 06](#task-06-11)
+    - [Task 07](#task-07-11)
 
 ## Week 01 - Introduction to NumPy, Matplotlib and PyTorch
 
@@ -11111,3 +11134,2500 @@ Try to create the best semantic segmentation model on the Oxford-IIIT Pet data. 
 **Acceptance criteria:**
 
 - A model report file is created.
+
+## Week 11 - Neural Style Transfer
+
+Today we are going to be discussing the paper "A Neural Algorithm of Artistic Style": <https://arxiv.org/abs/1508.06576>.
+
+<details>
+<summary>What did the authors try to do?</summary>
+
+![w11_abstr.png](assets/w11_abstr.png "w11_abstr.png")
+
+</details>
+
+<details>
+<summary>What type of AI task is this?</summary>
+
+This is our first encounter of a **Generative AI** task!
+
+</details>
+
+<details>
+<summary>Which figure shows the outputs of the model the authors created?</summary>
+
+![w11_fig2.png](assets/w11_fig2.png "w11_fig2.png")
+
+</details>
+
+We'll try to work towards example `E`:
+
+- the content photo is `Tuebingen_Neckarfront.jpg` in `DATA/style_transfer/contents/`;
+- the style is the painting `picasso.jpg` in `DATA/style_transfer/styles/`.
+
+![w11_task07_combined_objective.png](assets/w11_task07_combined_objective.png "w11_task07_combined_objective.png")
+
+<details>
+<summary>What are the task inputs?</summary>
+
+Two images:
+
+- A content image `C`;
+- A style image `S`.
+
+</details>
+
+<details>
+<summary>What is the desired output?</summary>
+
+A single output image that is:
+
+1. Reminiscent of the content image in terms objects.
+2. But which also reflects the features of the style image.
+
+</details>
+
+<details>
+<summary>Describe the architecture of the model used by the authors?</summary>
+
+They took a pretrained VGG-19 model, froze its parameters and replaced the max pooling operation with global average pooling:
+
+![w11_model.png](assets/w11_model.png "w11_model.png")
+
+</details>
+
+<details>
+<summary>How do we refer to the process of freezing a model's parameters and using it in this way to solve a task it was explicitly trained for?</summary>
+
+Inference - we serve the model to clients.
+
+</details>
+
+<details>
+<summary>How do we refer to the process of freezing a model's parameters and using it in this way to solve a task it was NOT explicitly trained for?</summary>
+
+Transfer learning!
+
+</details>
+
+<details>
+<summary>What if the task requires a different set of classes to be predicted?</summary>
+
+We could train a new output layer or classifier on top <- since this does not fundamentally change the feature extraction part (and in some cases is only additive), we still count this to be transfer learning.
+
+</details>
+
+<details>
+<summary>Give an example of transfer learning?</summary>
+
+Using ChatGPT to categorize bank transactions using `n`-shots.
+
+</details>
+
+<details>
+<summary>What is fine-tuning?</summary>
+
+A variant of transfer learning in which we unfreeze and update some or all of the weights on new data.
+
+</details>
+
+<details>
+<summary>Give an example of fine-tuning?</summary>
+
+Fine-tune an ImageNet model on satellite images.
+
+</details>
+
+<details>
+<summary>Does this paper do transfer learning or fine-tuning?</summary>
+
+It keeps model weights frozen - this is transfer learning.
+
+</details>
+
+<details>
+<summary>What are the two things this paper lacks that are typically heavily discussed in other papers?</summary>
+
+- Metrics.
+- Data splits: training, validation, test.
+
+</details>
+
+<details>
+<summary>Why are there no metrics mentioned?</summary>
+
+There is no clear ground truth since the blended image is judged subjectively - notice how the authors use `appealing` in the last sentence:
+
+![w11_model.png](assets/w11_model.png "w11_model.png")
+
+Our model report(s) would then report the output image itself rather than concrete numbers.
+
+</details>
+
+We'll follow the authors in their choice of a pretrained model and use VGG19 [from PyTorch](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.vgg19.html#torchvision.models.vgg19).
+
+<details>
+<summary>Should we preprocess our inputs in any way?</summary>
+
+Yep!
+
+Our model would scale RGB pixel values from `[0, 255]` to `[0.0, 1.0]`, then standardize each channel using `mean=[0.485, 0.456, 0.406]` and `std=[0.229, 0.224, 0.225]`.
+
+We'll also [`resize`](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.resize) the longer side via bicubic interpolation using `Image.Resampling.BICUBIC`. This will help us in having an equal side for both inputs.
+
+</details>
+
+We should also postprocess the outputs. Essentially, every image goes through a function `normalize_for_vgg` before the network sees it, and then `denormalize_for_display` undoes that transform for plotting.
+
+### Task 01
+
+**Description:**
+
+Define these in `dl_lib.style_transfer.image`:
+
+- `load_image`: opens an image file, converts it to RGB, and returns a float tensor with channels first and values in `[0, 1]`. Only the longest side is resized to the requested length with bicubic interpolation; the other side keeps the aspect ratio.
+- `normalize_for_vgg`: subtracts the per-channel mean and divides by the per-channel standard deviation.
+- `_build_imagenet_stats`: the helper both normalization functions share: the mean and the standard deviation as three-channel tensors that broadcast over an image.
+- `denormalize_for_display`: undoes `normalize_for_vgg` and clamps the result to `[0, 1]`.
+- `convert_to_hwc_numpy`: takes one `(3, H, W)` image tensor and returns a NumPy array with the channels last (`(H, W, 3)`), detached, clamped to `[0, 1]` and copied to the CPU.
+
+Create a script that loads the content photo and the style painting with the longest side set to `256` pixels, normalizes each, prints the per-channel mean and standard deviation of the normalized photo, and plots a `2x3` figure with one row per image: the image as loaded, its normalized version (the model's input, linearly rescaled to `[0, 1]` for display only), and its round trip (`denormalize_for_display(normalize_for_vgg(image))`).
+
+**Acceptance criteria:**
+
+- Preprocessing images for VGG19 is supported.
+- Postprocessing outputs of VGG19 is supported.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_style_transfer/test_image.py`.
+
+**Example output:**
+
+```bash
+python run.py -w 11 -t 1
+```
+
+```text
+content image shape: (3, 192, 256)
+style image shape  : (3, 256, 256)
+content normalized mean/std per channel: [-0.34878143668174744, -0.018289966508746147, 0.29474136233329773]
+                                          [0.8910688757896423, 0.8028811812400818, 1.0401911735534668]
+```
+
+![w11_task01_content_style_normalization.png](assets/w11_task01_content_style_normalization.png "w11_task01_content_style_normalization.png")
+
+<details>
+<summary>What value does the frozen model provide to the authors?</summary>
+
+They inspect what the network's intermediate layers "see" in an image.
+
+</details>
+
+<details>
+<summary>Which part(s) do(es) that?</summary>
+
+The activations of filters!
+
+If we had $C$ filter, then each location in the output feature map is a vector in $\R^C$, whose $i^{\text{th}}$ entry is the activation of the $i^{\text{th}}$ filter - $A_i(x, y)$.
+
+</details>
+
+<details>
+<summary>So if they keep the network frozen what is the optimizer optimizing?</summary>
+
+The values of an initially random noise image.
+
+![w11_g1.png](assets/w11_g1.png "w11_g1.png")
+![w11_g2.png](assets/w11_g2.png "w11_g2.png")
+
+</details>
+
+<details>
+<summary>Does that mean we should not calculate a gradient?</summary>
+
+No! It has to flow back through the frozen weights onto the input image.
+
+</details>
+
+<details>
+<summary>Is it clearer now why there is no data split section?</summary>
+
+There is no actual modelling part; nothing is actually fit to a dataset.
+
+The method optimizes the pixels of one image against one frozen network.
+
+There are no learned weights whose generalization a held-out set could measure.
+
+</details>
+
+### Task 02
+
+**Description:**
+
+Define the class `VggFeatureExtractor`. It wraps the convolutional part of a frozen, pretrained `torchvision` VGG19 and returns the activations of the requested layers in one forward pass. It should provide:
+
+- `__init__`: takes the tuple of requested layer names and the pretrained weights to load. It freezes the backbone parameter and replaces the max-pooling layers with a 2x2 average-pooling layer.
+- `_name_layers` (a `staticmethod`): maps each convolution's flat index in the backbone to its name. The block number starts at `1` and grows after every pooling layer; the within-block counter grows at every convolution and resets after every pooling layer.
+- `forward`: takes a `(N, 3, H, W)` batch of `[0, 1]` images, normalizes it with `normalize_for_vgg`, runs it through the backbone layer by layer and returns a dict from each requested name to the activation right after that convolution, before the ReLU.
+
+Create a script that loads the content photo with the longest side set to 256 pixels and extracts `conv1_1`, `conv2_1`, `conv3_1`, `conv4_2` and `conv5_1`. It:
+
+- prints the backbone's parameter count, the extractor's trainable-parameter count, whether the backbone is in `eval` mode, and each layer's channel count and spatial size;
+- saves a one-row figure of five panels, one per layer, each showing that layer's channel-mean feature map in the `viridis` colormap and titled with the layer name and its `(C, H, W)` shape.
+
+**Acceptance criteria:**
+
+- The VGG19 backbone is built.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_style_transfer/test_feature_extractor.py` (`TestInit`, `TestParameters`, `TestNameLayers`, `TestCall`, `TestForward`, `TestTo`). The class has no trains-one-epoch test because its backbone is frozen and has nothing to train.
+
+**Example output:**
+
+```bash
+# IMAGE_SIZE = 256, LAYERS = ("conv1_1", "conv2_1", "conv3_1", "conv4_2", "conv5_1")
+python run.py -w 11 -t 2
+```
+
+```text
+frozen backbone parameters:   20,024,384
+extractor.parameters(): 0
+backbone.training:     False
+
+layer      channels    spatial
+conv1_1          64    192x256
+conv2_1         128     96x128
+conv3_1         256      48x64
+conv4_2         512      24x32
+conv5_1         512      12x16
+```
+
+![w11_task02_vgg_feature_maps.png](assets/w11_task02_vgg_feature_maps.png "w11_task02_vgg_feature_maps.png")
+
+<details>
+<summary>Wait - what was our goal again?</summary>
+
+We want to create an image $X$ close in content to an image $C$ and in style to an image $S$.
+
+</details>
+
+<details>
+<summary>What would the loss function look like?</summary>
+
+$X$ should minimize $L(X; S, C) := \alpha L_{\text{content}}(X, C) + \beta L_{\text{style}}(X, S)$
+
+</details>
+
+<details>
+<summary>How do the authors define the relationship between "content" and raw pixel values?</summary>
+
+The content is not the same as raw pixel values. It is the learned features from them.
+
+![w11_content.png](assets/w11_content.png "w11_content.png")
+
+</details>
+
+<details>
+<summary>How can we measure the loss in regards to content?</summary>
+
+It is the Euclidean distance between the layer activations:
+
+$$L_{\text{content}}(X, C) = \sum_{\text{layers}\space l} w_l ||A(X)^{(l)} - A(C)^{(l)}||^2$$
+
+It answers questions like: "Does $X$ have a dog?"; "Does $X$ have a building?".
+
+![w11_lcontent.png](assets/w11_lcontent.png "w11_lcontent.png")
+
+</details>
+
+### Task 03
+
+**Description:**
+
+Define in `dl_lib.style_transfer.optimize` a function `optimize_image`:
+
+- It takes the starting image, a loss function that maps one image to a single number, the number of steps (`300` by default), the optimizer class (`AdamW` by default) and any keyword arguments for the optimizer.
+- It returns the optimized image and the loss recorded at every step. The caller's image stays untouched.
+
+Define in `dl_lib.style_transfer.functional`:
+
+- `calculate_content_loss`: it takes a generated activation and a target activation, and returns how far the activation of the image being generated is from a cached target activation, as the mean squared error between them.
+- `extract_image_features`: runs one image through a feature extractor. It takes the extractor, a function that maps a batch of `[0, 1]` images to a dict of activations by layer name, and an image. It returns the extractor's dict.
+
+Create a script that reconstructs the content photo from uniform random noise, once from a shallow layer and once from a deep layer of the frozen network. The script should print each run's first and last loss and the pixel mean squared error against the photo. It also shows a figure with the photo and both reconstructions, and a second figure with both loss curves.
+
+**Acceptance criteria:**
+
+- Both reconstructions end with a lower content loss than they start with.
+- The shallow-layer reconstruction has a lower pixel mean squared error against the photo than the deep-layer one.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_style_transfer/test_optimize.py` and `test_functional.py`.
+
+**Example output:**
+
+```bash
+# IMAGE_SIZE = 128, NUM_STEPS = 200, NOISE_LEARNING_RATE = 0.05, SHALLOW_LAYER = "conv2_1", DEEP_LAYER = "conv5_1"
+python run.py -w 11 -t 3
+```
+
+```text
+200 AdamW steps, starting from random noise, 96x128
+
+layer          loss (first)    loss (last)  pixel MSE vs original
+conv2_1             4.43748        0.00423                0.02304
+conv5_1             0.88354        0.00366                0.19983
+```
+
+![w11_task03_content_reconstruction.png](assets/w11_task03_content_reconstruction.png "w11_task03_content_reconstruction.png")
+
+![w11_task03_loss_curves.png](assets/w11_task03_loss_curves.png "w11_task03_loss_curves.png")
+
+<details>
+<summary>Why does the deep-layer pixel MSE end up almost 9 times higher than that of the shallow one?</summary>
+
+Because `conv5_1`'s activations constrain far fewer of the photo's exact pixels.
+
+</details>
+
+<details>
+<summary>How can we calculate the style loss?</summary>
+
+It is the Euclidean distance between Gram matrices across the activations:
+
+$$L_{\text{style}}(X, S) = \sum_{\text{layers}\space l} w_l ||G(X)^{(l)} - G(S)^{(l)}||^2$$
+
+</details>
+
+<details>
+<summary>What questions would this loss give answer to / measure?</summary>
+
+- `"Are all dogs blue?"`;
+- `"Are the buildings straight?"`;
+- `"Does yellow show up more in sections with horizontal lines?"`;
+- `"Is blue overrepresented?"`;
+- `"Do most white disks have gray patches in them?"`.
+
+</details>
+
+<details>
+<summary>What is the shape of the Gram matrix?</summary>
+
+`C x C`
+
+It is calculated per convolutional layer for all filters it produces (after the `ReLU` activation):
+
+![w11_nl1.png](assets/w11_nl1.png "w11_nl1.png")
+![w11_nl2.png](assets/w11_nl2.png "w11_nl2.png")
+
+</details>
+
+<details>
+<summary>What values does it hold?</summary>
+
+$$G_{i,j} = \Sigma_{(x, y)}A_i(x, y)A_j(x, y)$$
+
+Essentially, it answers the question *"For each pair of filters: how often is filter $A_i$ activated at the same time as the filter $A_j$?"*
+
+- If the vertical filter and the white filter happen to activate at the same locations frequently, then the entry in the Gram matrix will be large.
+- If they do not cooccur frequently the value would be small.
+
+> [!NOTE]
+> We are not interested in the amount of fluctuation or variance of a property (ex "blue"); we are interested in capturing unexpectedly frequent coactivations.
+
+</details>
+
+<details>
+<summary>Can two different images have the same style?</summary>
+
+Yes.
+
+</details>
+
+<details>
+<summary>What does that mean for their Gram matrices?</summary>
+
+They are the same.
+
+</details>
+
+See how the first two images are different but their Gram matrices are the same:
+
+![w11_eq_gram.png](assets/w11_eq_gram.png "w11_eq_gram.png")
+
+The Gram matrices of a chosen convolutional block of two different images are close to each other if the `???` are similar.
+
+<details>
+<summary>What is the missing phase?</summary>
+
+local styles of the two input images
+
+</details>
+
+And this is exactly what we use for a loss function: if $G(1)$ and $G(2)$ are Gram matrices for two images, their *style difference* could be defined as $||G(1) - G(2)||_F$.
+
+### Task 04
+
+**Description:**
+
+Two loaded images rarely share a height and width. To address this let's define in `dl_lib.style_transfer.image` a function `resize_to_match`. It gives one image the height and width of another.
+
+- It takes the 3-channel image in `[0, 1]` to resize and a reference tensor whose last two axes are height and width (ex. an image or a feature map). It resizes with bicubic interpolation and clamps the values back to `[0, 1]`.
+- It returns a 3-channel image with the reference's height and width.
+
+Define in `dl_lib.style_transfer.functional` a function `calculate_gram_matrix`. It takes a batch of activations and returns the Gram matrix per image.
+
+Create a script that loads the content photo and the painting at a longest side of `256` pixels, resizes the painting to the photo's height and width, and compares their Gram matrices at `conv1_1`. Show a figure with both Gram matrices as heatmaps.
+
+**Acceptance criteria:**
+
+- The Gram matrix can be computed.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_style_transfer/test_image.py` and `test_functional.py`.
+
+**Example output:**
+
+```bash
+# IMAGE_SIZE = 256, STYLE_LAYER = "conv1_1"
+python run.py -w 11 -t 4
+```
+
+```text
+gram shape per image: (64, 64)
+```
+
+![w11_task04_gram_matrices.png](assets/w11_task04_gram_matrices.png "w11_task04_gram_matrices.png")
+
+<details>
+<summary>What do the heatmaps show, and what would a diagonal-only matrix mean?</summary>
+
+Bright diagonal cells are channels that fire strongly on their own; off-diagonal cells are channel pairs that fire together.
+
+</details>
+
+<details>
+<summary>A single layer's Gram matrix captures one scale of texture. How do we capture strokes of many sizes?</summary>
+
+We sum the Gram-matrix losses over several layers, **each weighted**, so shallow layers cover fine strokes and deep layers coarse structure.
+
+</details>
+
+### Task 05
+
+**Description:**
+
+Let's define the style loss.
+
+Define in `dl_lib.style_transfer.functional`:
+
+- `calculate_style_grams`: takes a dict of activations by layer name and the layers to use, and returns the Gram matrix of each named layer.
+- `calculate_style_loss_terms`: returns, for each weighted layer, the mean squared difference between the generated image's Gram matrix and the target Gram matrix, scaled by that layer's weight.
+- `calculate_style_loss`: returns the sum of those terms as a single number.
+
+Create a script that compares the content photo and the painting by the style loss over `conv1_1`, `conv2_1`, `conv3_1`, `conv4_1` and `conv5_1`, each weighted `0.2`.
+
+**Acceptance criteria:**
+
+- The style loss is defined.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_style_transfer/test_functional.py`.
+
+**Example output:**
+
+```bash
+# IMAGE_SIZE = 256
+python run.py -w 11 -t 5
+```
+
+```text
+style layers and weights: {'conv1_1': 0.2, 'conv2_1': 0.2, 'conv3_1': 0.2, 'conv4_1': 0.2, 'conv5_1': 0.2}
+
+calculate_style_loss(style vs itself):   0.00000000
+calculate_style_loss(content vs style):  1.250e-06
+
+layer        weighted term (content vs style)
+conv1_1                             5.261e-07
+conv2_1                             3.512e-07
+conv3_1                             2.034e-07
+conv4_1                             4.139e-08
+conv5_1                             1.278e-07
+```
+
+### Task 06
+
+**Description:**
+
+Define `build_style_grams` in `dl_lib.style_transfer.loss`. It takes a dict of activations by layer name and the layers to use, and returns the Gram matrix of each named layer, detached from the graph.
+
+Create a script that synthesizes a texture from noise. It optimizes a uniform random noise image against the style loss alone. Use a `128x128` noise start drawn after seeding with `0`. Show a figure with the noise start, the painting and the result, and a second figure with the loss curve.
+
+**Acceptance criteria:**
+
+- Noise can be tuned to represent the style of a painting.
+
+**Test cases:**
+
+See `test_functional.py` (`TestCalculateStyleGrams`) and `test_loss.py`.
+
+**Example output:**
+
+```bash
+# IMAGE_SIZE = 128, NUM_STEPS = 300, NOISE_LEARNING_RATE = 0.05
+python run.py -w 11 -t 6
+```
+
+```text
+style_loss: 6.868e-05 -> 2.851e-07
+```
+
+![w11_task06_texture_synthesis.png](assets/w11_task06_texture_synthesis.png "w11_task06_texture_synthesis.png")
+
+![w11_task06_loss_curve.png](assets/w11_task06_loss_curve.png "w11_task06_loss_curve.png")
+
+The methodology of the paper can then be defined as:
+
+- Goal: Find an image $X$ close in content to $C$ and in style to $S$
+- To find $X$ minimize $L(X; S, C) := \alpha L_{\text{content}}(X, C) + \beta L_{\text{style}}(X, S)$
+- $L_{\text{content}}(X, C)$: Euclidean distance between the layer activations
+  - $L_{\text{content}}(X, C) = \sum_{\text{layers}\space l} w_l ||A(X)^{(l)} - A(C)^{(l)}||^2$
+  - "Does $X$ have a dog?"; "Does $X$ have a building?"
+- $L_{\text{style}}(X, S)$: Euclidean distance between Gram matrices across the activations
+  - $L_{\text{style}}(X, S) = \sum_{\text{layers}\space l} w_l ||G(X)^{(l)} - G(S)^{(l)}||^2$
+  - "Are all dogs blue?"; "Are the buildings straight?"
+- Initialize $X$ as random noise.
+- Gradient descent augments $X$ to efficiently decrease $L$.
+
+### Task 07
+
+**Description:**
+
+Define in `dl_lib.style_transfer.loss`:
+
+- `StyleTransferObjective`: holds everything a run optimizes toward: the content layer, the style layers with their weights, the content weight and the style weight. It provides:
+  - validation: rejects an empty set of style-layer weights and any negative weight, with an error.
+  - `style_layers`: returns the style-layer names in the order of the weights.
+  - `combine`: aggregates the content loss and the style loss.
+- `StyleTargets`: holds the two cached targets one run is scored against: the detached activation of the content image at the content layer, and the detached Gram matrix of the style image at every weighted style layer. It provides:
+  - `build`: takes the extractor, the content image, the style image and the objective, and extracts the features of each image once.
+- `StyleTransferLoss`: the function the optimizer minimizes. It scores one image against fixed targets. It provides:
+  - `score`: returns the raw content loss and the raw style loss of one image.
+  - calling it returns the combined loss of one image.
+- `make_style_transfer_loss`: builds the loss for one content and style pair. It takes the extractor, the two images and the objective, builds the targets once and returns the loss.
+
+Create a script that stylizes the content photo. Use a longest side of `256` pixels, the content layer `conv4_2`, the five style layers each weighted `0.2`, a content weight of `1` and a style weight of `1e6`. Show a figure with the content photo, the style painting and the result.
+
+**Acceptance criteria:**
+
+- The end-to-end pipeline for Neural style transfer is implemented.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_style_transfer/test_loss.py`.
+
+**Example output:**
+
+```bash
+# IMAGE_SIZE = 256, NUM_STEPS = 500, content_weight = 1.0, style_weight = 1e6, ADAMW_LEARNING_RATE = 0.05
+python run.py -w 11 -t 7
+```
+
+```text
+combined loss: 73.86555 -> 0.14334
+```
+
+![w11_task07_combined_objective.png](assets/w11_task07_combined_objective.png "w11_task07_combined_objective.png")
+
+> [!NOTE]
+> The look depends on the style weight: a lower one keeps the houses photographic and a higher one dissolves the town, so it is worth rerunning the script with another value.
+
+<details>
+<summary>What would the baseline model represent in the task of neural style transfer?</summary>
+
+A trivial `0.5`/`0.5` pixel blend.
+
+</details>
+
+### Task 08
+
+**Description:**
+
+Try to achieve a higher quality output for the example we worked on in class: `DATA/style_transfer/contents/Tuebingen_Neckarfront.jpg` and `DATA/style_transfer/styles/picasso.jpg`.
+
+Because this is a generative task, show the result instead of showing metrics.
+
+**Acceptance criteria:**
+
+- A model report is created.
+
+### Task 09
+
+**Description:**
+
+The authors present multiple styles in their paper - see `Figure 2`. We only looked at style `E` - `picasso`.
+
+Grab another style of your choice and create a model that blends the input image `DATA/style_transfer/contents/Tuebingen_Neckarfront.jpg` with it.
+
+**Acceptance criteria:**
+
+- A model report is created.
+
+### Task 10
+
+**Description:**
+
+Create a script that takes a path to an input image and a path to a style image and blends them together saving the result to disk and displaying it.
+
+Demonstrate how your script can be used with an image and style of your choice.
+
+**Acceptance criteria:**
+
+- A script that can perform neural style transfer is created.
+
+## Week 12 - Recurrent Neural Networks
+
+### Sequential data
+
+<details>
+
+<summary>What is sequential data?</summary>
+
+- **Ordered** in time or space.
+- Having an order between the data points, means that there is an **implicit dependency** between them.
+
+</details>
+
+<details>
+
+<summary>Give three examples of sequential data.</summary>
+
+- Text.
+- Time series (stock market movements).
+
+![w12_sequential_data_examples.png](assets/w12_sequential_data_examples.png "w12_sequential_data_examples.png")
+
+- Audio waves.
+
+![w12_audio_waves.png](assets/w12_audio_waves.png "w12_audio_waves.png")
+
+</details>
+
+<details>
+
+<summary>Which typical preprocessing technique is not applicable when solving a problem involving sequential data?</summary>
+
+No random train-validation-test splitting when working with sequential data!
+
+<details>
+
+<summary>Why?</summary>
+
+Introduces the problem of **look-ahead** bias in which the model has information about the future.
+
+</details>
+
+</details>
+
+<details>
+
+<summary>How can we solve this?</summary>
+
+1. Split by time, not by observation.
+  ![w12_split_by_time_example.png](assets/w12_split_by_time_example.png "w12_split_by_time_example.png")
+   - Pros:
+     - Straightforward.
+     - Great for simple use-cases.
+   - Cons:
+     - Model becomes unreliable as OOT samples grow.
+2. Use a rolling window approach: take $n$ samples and predict (the $n + 1$, a label, etc). **<- preferred**
+
+</details>
+
+Today we are going to explore the [UCI Human Activity Recognition (HAR) dataset](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones).
+
+<details>
+<summary>What data does this dataset provide?</summary>
+
+People wore a smartphone on the waist while doing six activities (`WALKING`, `WALKING_UPSTAIRS`, `WALKING_DOWNSTAIRS`, `SITTING`, `STANDING`, `LAYING`), and the phone recorded six inertial channels at `50` Hz - three total-acceleration axes and three body-gyroscope axes.
+
+The recordings are cut into windows of `128` steps (`2.56` seconds), and the label of a window is the activity.
+
+</details>
+
+The data is available in our directory `DATA/uci_har`.
+
+<details>
+<summary>What does the file <code>activity_labels.txt</code> represent?</summary>
+
+It is a mapping from the index/label of an activity to the name of the activity.
+
+</details>
+
+<details>
+<summary>What do the files in the folder <code>train/signals</code> represent?</summary>
+
+- Each file contains $7,352$ rows, one for each training window.
+  - Each row contains $128$ readings (about $2.56$ seconds of data) from one sensor channel (such as the gyroscope's z-axis).
+
+</details>
+
+<details>
+<summary>What is the shape of a single sample then?</summary>
+
+Our models will now take one window and try to classify its activity.
+
+`(128, 6)`: `128` time steps, with `6` channel values at each step.
+
+</details>
+
+In other words, to feed the training data to the model, we need to chunk it first to create **sequences** that the model can use as training examples.
+
+<details>
+<summary>Having understood this, what would the term "sequence length" mean?</summary>
+
+The number of time steps in a single sample.
+
+If we had a batch of `n` samples: `(n, 128, 6)`, we'd have this:
+
+![w12_seq_len_example.png](assets/w12_seq_len_example.png "w12_seq_len_example.png")
+
+</details>
+
+<details>
+<summary>Is there an overlap between consecutive rows?</summary>
+
+Yes - 50% of the data is duplicated.
+
+See it in the dataset card: "The sensor signals (accelerometer and gyroscope) were pre-processed by applying noise filters and then sampled in fixed-width sliding windows of 2.56 sec and 50% overlap (128 readings/window).".
+
+</details>
+
+<details>
+<summary>What does the file <code>y_train.txt</code> represent?</summary>
+
+It shows the label of the activity performed in each window.
+
+</details>
+
+This is what we are going to try to predict!
+
+<details>
+<summary>What does the file <code>subject_train.txt</code> represent?</summary>
+
+It shows the id of the participant from which each window was drawn.
+
+</details>
+
+<details>
+<summary>Does the file <code>subject_train.txt</code> hold consecutive values?</summary>
+
+Nope - some of the participants are missing.
+
+</details>
+
+<details>
+<summary>Which are they and where can we find them?</summary>
+
+The "missing" participants and their data is the testing set itself.
+
+Essentially, we have $21$ training participants and $9$ test participants.
+
+</details>
+
+<details>
+<summary>We would like to create a validation set of five participants - what is the easiest way to do this?</summary>
+
+We can split the training set in a deterministic fashion:
+
+1. We sort the training participant ids in an ascending order.
+2. We randomly shuffle the positions of the sorted ids using a seed: `torch.randperm(len(ids), generator=torch.Generator().manual_seed(0))`.
+3. We take the participant ids that land on the first `5` shuffled positions.
+
+In that way the three final splits would hold `16` train, `5` validation and `9` test participants.
+
+</details>
+
+If you look at the data, you'll see that the data values have different fluctuations.
+
+<details>
+<summary>How can we handle this?</summary>
+
+We can standardize the values per channel. We'll calculate the mean and the standard deviation and use them.
+
+</details>
+
+<details>
+<summary>Are the mean and std different per split (train, val, test)?</summary>
+
+No! We should calculate them only on the training set and then reuse them on the validation and testing ones!
+
+</details>
+
+<details>
+<summary>What would the baseline model predict?</summary>
+
+It would predict a constant value - the most common training activity.
+
+</details>
+
+<details>
+<summary>How would we calculate the macro F1 score in this context?</summary>
+
+It'll measure how well a model predicts each activity, giving all six activities equal importance.
+
+1. We calculate an F1 score for each activity:
+  \[
+  F1 = \frac{2 \times \text{precision} \times \text{recall}}{\text{precision} + \text{recall}}
+  \]
+2. We then take the average of the six scores.
+
+</details>
+
+#### Task 01
+
+**Description:**
+
+Define the following functions in the `data` module of the recurrent package:
+
+- `load_group`: loads the `"train"` or `"test"` group and returns the windows as a `float32` tensor of shape `(n, 128, 6)`, the activity index (`0` to `5`) of every window and the participant id of every window.
+- `split_subjects`: takes the participant id of every window, a number of validation participants and a seed. It sorts the distinct ids, shuffles their positions with a seeded `torch.randperm` and returns the sorted training ids and the sorted validation ids.
+- `make_har_splits`: takes a data root (`DATA/uci_har` by default), a seed (`0` by default) and a number of validation participants (`5` by default). It returns the windows and labels of the training, validation and test splits, and their participant ids. The official test participants form the test split. Every channel is standardized with the mean and the standard deviation of the training windows only, through a private `_standardize` helper.
+- `calculate_majority_class_macro_f1`: takes the training labels, the labels to score and a number of classes (six by default). It scores, on the given labels, the baseline that always predicts the most common training class, as a fraction.
+
+Create a script that builds the splits with seed `0` and `5` validation participants (so `16` training, `5` validation and `9` test participants) and, for each split, prints the number of participants, the window shape and the window count per activity. It then prints the validation and test macro F1 of the majority-class baseline, and shows a figure of one training window per activity: two rows (the three accelerometer channels on top, the three gyroscope channels below) by six activity columns, in standardized units.
+
+**Acceptance criteria:**
+
+- Data loading is implemented.
+- Data splitting is implemented.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_recurrent/test_data.py`, classes `TestLoadGroup`, `TestSplitSubjects`, `TestStandardize`, `TestMakeHarSplits` and `TestCalculateMajorityClassMacroF1`.
+
+**Example output:**
+
+```bash
+python run.py -w 12 -t 1
+```
+
+```text
+     train: 16 participants, windows (5625, 128, 6), per activity [943, 816, 745, 985, 1061, 1075]
+validation:  5 participants, windows (1727, 128, 6), per activity [283, 257, 241, 301, 313, 332]
+      test:  9 participants, windows (2947, 128, 6), per activity [496, 471, 420, 491, 532, 537]
+majority-class baseline:
+  validation macro F1: 5.4%
+        test macro F1: 5.1%
+```
+
+> [!NOTE]
+> Notice how we are **stacking the files**! We are saying that for each time step we have `6` channel values!
+
+### The Elman cell
+
+So far, we've only seen feed-forward networks.
+
+RNNs are a different class of networks that have connections pointing back at the same neuron.
+
+Recurrent neuron:
+
+- Input `x`.
+- Output `y`.
+- Hidden state `h`.
+
+![w12_rnn_example.png](assets/w12_rnn_example.png "w12_rnn_example.png")
+
+In PyTorch this is implemented in the class `nn.RNN()`.
+
+![w12_rnn_internals.png](assets/w12_rnn_internals.png "w12_rnn_internals.png")
+
+- Two inputs:
+  - current input data `x`;
+  - previous hidden state `h`.
+- Two outputs:
+  - current output `y`;
+  - next hidden state `h`.
+- What happens in the block `weights & activation` is subject to implementation - **different styles exist**.
+
+<details>
+<summary>Which are the most famous cell designs?</summary>
+
+- Elman: this is a "plain" version in which we only have a weighted sum and an activation;
+- GRU: a more complex Elman that includes modifications (also called **gates**) to the weighted sums and activation(s);
+- LSTM: a more complex version of the GRU that includes more modifications.
+
+</details>
+
+The classic Elman cell weighs the input and the hidden state and then sums them up. This is a simplified illustration of the formula, not the code you write:
+
+```python
+class RNNCell:
+    # ...
+    def forward(
+        self, xs: torch.Tensor, hidden: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        if hidden is None:
+            hidden = torch.zeros(xs.shape[0], self.weight_hh.shape[0])
+        h_new = torch.tanh(
+            xs @ self.weight_ih.T
+            + self.bias_ih
+            + hidden @ self.weight_hh.T
+            + self.bias_hh
+        )
+        return h_new
+```
+
+Take a look at the documentations of:
+
+- the [nn.RNNCell](https://docs.pytorch.org/docs/stable/generated/torch.nn.RNNCell.html) class;
+- and the [nn.RNN](https://docs.pytorch.org/docs/stable/generated/torch.nn.RNN.html) class.
+
+<details>
+<summary>In our context, what shape would <code>xs</code> have when we pass it through a single cell?</summary>
+
+`(1, 6)`: one RNN cell processes one time step at a time, so a batch of one has input shape `(1, 6)`: one sample, six channel values at that step.
+
+</details>
+
+<details>
+<summary>What would the shape of the hidden state be?</summary>
+
+This is a hyperparameter.
+
+It is `(1, hidden_size)`, where `hidden_size` is the memory size for the whole RNN.
+
+</details>
+
+The output at each time step depends on all the previous inputs.
+
+Recurrent networks maintain **memory through time**, which allows them to handle sequential data well.
+
+Given this property we can unroll them through time:
+
+![w12_unrolling_rnn.png](assets/w12_unrolling_rnn.png "w12_unrolling_rnn.png")
+
+![w12_unrolling_rnn2.gif](assets/w12_unrolling_rnn2.gif "w12_unrolling_rnn2.gif")
+
+<details>
+<summary>What can we notice about the formula used by the above GIF?</summary>
+
+It uses a different formula: the weight matrix is shared for the input and hidden state.
+
+Please ignore it - we'll use different matrices for each.
+
+</details>
+
+Also we needn't limit ourselves to a single RNN layer. In fact, most of the times 2 or 3 of them stacked on top of each other work quite well!
+
+![w12_deep_rnn.png](assets/w12_deep_rnn.png "w12_deep_rnn.png")
+
+<details>
+<summary>What should I expect an untrained cell to do with a moving window and a still one?</summary>
+
+Even with random weights, the hidden state is a function of the inputs, so a window that keeps changing should keep moving the hidden state, while a window that hardly changes should let the hidden state settle. A heatmap with the steps on one axis and the hidden units on the other shows this directly.
+
+</details>
+
+#### Task 02
+
+**Description:**
+
+The cells module of the recurrent package provides:
+
+- `draw_uniform_weights`, a function that takes a shape, a hidden size and a seeded `torch.Generator`. It returns a tensor of that shape with entries drawn uniformly between minus and plus one over the square root of the hidden size.
+- `WEIGHT_NAMES`, the tuple `("weight_ih", "weight_hh", "bias_ih", "bias_hh")`.
+- `RecurrentCell`, the abstract base of every cell. `n_gates` is a class attribute, `1` by default: the number of stacked weight blocks (`1` for Elman, `3` for GRU and `4` for LSTM). Its methods are:
+  - A constructor that takes an input size, a hidden size and a seed. It draws the four weights in the order of `WEIGHT_NAMES`, from one generator seeded with the seed, through `draw_uniform_weights`, and makes them trainable. The shapes are `(n_gates * hidden, input)`, `(n_gates * hidden, hidden)` and two biases of `n_gates * hidden` entries.
+  - `_make_trainable`, a private method that replaces every weight by a detached copy that is a leaf tensor requiring a gradient.
+  - `collect_parameters` returns the four weights in the order of `WEIGHT_NAMES`, for an optimizer.
+  - `to` moves the four weights to a device, makes them trainable leaves again on that device and returns the same cell.
+  - `__call__` takes one step and an optional state and delegates to `forward`.
+  - `_project`, a private method that takes one step `x` of shape `(batch, input_size)` and a hidden vector of shape `(batch, hidden_size)`. It returns two tensors of shape `(batch, n_gates * hidden_size)`: `x @ weight_ih.T + bias_ih` and `hidden @ weight_hh.T + bias_hh`.
+  - `_zeros`, a private method that takes one step `x` and returns a zero tensor of shape `(batch, hidden_size)` on the device and dtype of `x`.
+  - `create_initial_state`, `extract_hidden` and `forward` are all abstract. `create_initial_state` takes one step and returns the all-zero state for its batch. `extract_hidden` takes a state and returns the `(batch, hidden_size)` hidden vector that a classifier reads from it. `forward` takes one step and a previous state and returns the new state.
+- `HiddenStateCell`, a `RecurrentCell` whose state is the hidden vector itself. `create_initial_state` returns `_zeros` of the step and `extract_hidden` returns the state.
+- `ElmanCell`, a `HiddenStateCell` that defines `forward`. Its new state is the `tanh` of the sum of the two tensors that `_project` returns. Without a previous state it starts from the initial state.
+
+Then, update the functional module to provide `unroll`. It takes a cell and sequences of shape `(batch, steps, features)`. It starts from `create_initial_state`, feeds the steps to the cell one at a time, and returns a list with one hidden vector per step, read through `extract_hidden`. It is a list, not a stacked tensor, so a caller can take gradients with respect to each state.
+
+Create a script that runs an untrained Elman cell (hidden size `32`, seed `0`) over three standardized training windows together: the first training window of walking, of sitting and of laying (activity indices `0`, `3` and `5`). It prints the number of hidden states and the shape of one, and saves a figure with one heatmap per window. The columns are the steps, the rows are the hidden units, and each column is the hidden vector after that step. All three heatmaps share the color range `-1` to `1` (the `coolwarm` colormap) and one colorbar.
+
+**Acceptance criteria:**
+
+- The weights have the `torch.nn` shapes for the cell's `n_gates`, are trainable leaf tensors, and `collect_parameters` lists them in the order of `WEIGHT_NAMES`.
+- A cell built twice with the same seed has the same weights.
+- One Elman step equals the `tanh` of the sum of the two projections, and a step without a state equals a step from the zero state.
+- `unroll` returns one `(batch, hidden)` hidden vector per step.
+- The script prints the hidden-state count and shape and saves the heatmaps.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_recurrent/test_cells.py` and `tests/test_dl_lib/test_recurrent/test_functional.py`.
+
+**Example output:**
+
+```bash
+python run.py -w 12 -t 2
+```
+
+```text
+128 hidden states, each of shape (3, 32)
+```
+
+![w12_task02_hidden_state.png](assets/w12_task02_hidden_state.png "w12_task02_hidden_state.png")
+
+The walking window changes from step to step in most hidden units, with no stable pattern. The sitting and laying windows give horizontal bands: each hidden unit settles at a nearly constant value, after a short transient in the first steps.
+
+Even with random weights, the hidden state separates a moving window from a still one.
+
+<details>
+<summary>How would our architecture look like after the recurrent network?</summary>
+
+We can have a linear layer that takes the last hidden state and returns `6` neurons.
+
+</details>
+
+<details>
+<summary>What will we do with the logits?</summary>
+
+We'll pass them through a cross-entropy function (that implicitly does softmax).
+
+</details>
+
+<details>
+<summary>What starting loss should we expect?</summary>
+
+Cross-entropy for one window is `-ln(p_true)`, where `p_true` is the probability the model gives the correct class.
+
+A model that knows nothing gives all six classes equal probability, `1/6`. That gives `-ln(1/6) = ln(6) ≈ 1.79`.
+
+</details>
+
+#### Task 03
+
+**Description:**
+
+Let's train an Elman classifier!
+
+`dl_lib/metrics/functional.py` provides `calculate_macro_f1`. It takes the true labels, the predicted labels and the number of classes. It returns the macro F1 as a fraction.
+
+`dl_lib/recurrent/classifier.py` provides `SequenceClassifier`, a recurrent cell followed by a linear head that reads the last hidden state into class logits. It has the attributes `cell`, `n_classes`, `weight` and `bias`, and these methods:
+
+- A constructor that takes a cell, a number of classes and a seed. The head `weight` has shape `(n_classes, hidden_size)` and is drawn through `draw_uniform_weights` from a generator seeded with the seed. The head `bias` has `n_classes` zeros. Both are trainable leaf tensors.
+- `logits_from` takes the hidden vector after the last step and returns `last_hidden @ weight.T + bias`.
+- `__call__` takes sequences of shape `(batch, steps, features)` and, optionally, integer labels of shape `(batch,)`. It unrolls the cell, reads the last hidden vector through `logits_from` and returns a dictionary with `"logits"`. When labels are given it also holds `"loss"`, the mean cross-entropy.
+- `collect_parameters` lists the cell weights, then the head weight and bias, for an optimizer.
+- `to` moves the cell and the head to a device.
+
+`dl_lib/recurrent/training.py` provides:
+
+- `TrainingHistory`, a dictionary with the keys `loss`, `validation_step`, `train_loss_at_validation`, `validation_loss` and `validation_f1`. Each holds a list.
+- `predict_classes` takes a classifier and sequences and returns the index of the highest logit per sequence, shape `(batch,)`, without recording gradients.
+- `iterate_batches` takes inputs, labels, a batch size and a seeded generator. It yields `(batch_inputs, batch_labels)` pairs forever: it shuffles the examples, walks through them in full batches and draws a new shuffle when a full batch no longer fits, so the leftover examples of a pass are skipped.
+- `_evaluate`, a private function that returns the mean cross-entropy and the predictions of a classifier on a whole set without recording gradients.
+- `train_classifier` takes a classifier, an optimizer, the training data and a number of steps, plus a batch size (`64` by default), a seed (`0`), optional validation data and an `eval_every` interval (`0` for never). The seed fixes the batch order. For every step it takes one batch from `iterate_batches`, zeroes the gradients, computes the loss, backpropagates and lets the optimizer step. It appends the loss of every step to the history. Every `eval_every` steps it also runs the whole training set and the whole validation set, with the same weights, and appends the step, the mean cross-entropy on each set and the macro F1 of the validation predictions, through `calculate_macro_f1`, as a fraction.
+
+Create a script that trains one Elman classifier (hidden size `32`, seed `0`, which fixes the weights and the batch order) with Adam at learning rate `0.01` for `300` optimizer steps of batch size `64`, on the full `128`-step windows, validating every `25` steps. It prints the number of steps per window and optimizer steps, then the training loss and the validation loss at the last validation step (both measured on the whole set) and the validation macro F1 next to the majority baseline. It saves a plot of the training-window loss and the validation-window loss at the validation steps (loss axis from `0` to `2`).
+
+**Acceptance criteria:**
+
+- An Elman RNN is trained.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_metrics/test_functional.py`, `tests/test_dl_lib/test_recurrent/test_classifier.py` and `tests/test_dl_lib/test_recurrent/test_training.py`.
+
+**Example output:**
+
+```bash
+python run.py -w 12 -t 3
+```
+
+```text
+128 steps per window, 300 optimizer steps, seed 0
+final training loss: 0.600
+final validation loss: 0.914
+validation macro F1: 60.7%
+```
+
+![w12_task03_training.png](assets/w12_task03_training.png "w12_task03_training.png")
+
+The two losses are read at the last validation step, on the whole sets.
+
+The Elman classifier learns far beyond the baseline, but its validation loss stays well above its training loss.
+
+### The GRU cell
+
+The Elman cell updates the hidden state at every step like so:
+
+```text
+h' = tanh(W_x x + b_x + W_h h + b_h)
+```
+
+<details>
+<summary>Why might it learn limited information from the early steps?</summary>
+
+To learn from an early step, the loss at the end of the window must send a gradient back to that step.
+
+If the gradient shrinks at every step on the way back, the early steps get almost no learning signal, and the early steps of the window add evidence the cell cannot use.
+
+</details>
+
+<details>
+<summary>Do you know how this problem is called?</summary>
+
+This is the famous **short-term memory problem**.
+
+</details>
+
+To learn from an early step, the loss must send a gradient back through every one of those overwrites, and each one shrinks it.
+
+The GRU (gated recurrent unit) adds two gates: vectors of numbers between `0` and `1`, computed from the same `x` and `h`, that multiply other vectors element by element. A gate near `0` closes what it multiplies; a gate near `1` lets it through.
+
+![w12_gru_internals.png](assets/w12_gru_internals.png "w12_gru_internals.png")
+
+The [documentation of PyTorch](https://docs.pytorch.org/docs/stable/generated/torch.nn.GRUCell.html) has the formulas laid out as such:
+
+![w12_gru_internals_torch.png](assets/w12_gru_internals_torch.png "w12_gru_internals_torch.png")
+
+These variables are the famous **gates**:
+
+- `r` = reset gate;
+- `z` = update gate;
+- `n` = candidate gate.
+
+<details>
+<summary>How is the reset gate related to the candidate value?</summary>
+
+It dictates how much of the old state the candidate takes into account.
+
+</details>
+
+<details>
+<summary>What does <code>r = 0</code> mean?</summary>
+
+The candidate ignores `h` and looks at the input alone (like the first step of a sequence).
+
+</details>
+
+<details>
+<summary>What is the responsibility of the update gate?</summary>
+
+It decides how much of the old state survives into the new one.
+
+</details>
+
+<details>
+<summary>With what values for the reset and update gate would we get the original Elman behavior?</summary>
+
+`r = 1` and `z = 0`
+
+</details>
+
+<details>
+<summary>What happens to the gradient when <code>z = 1</code>?</summary>
+
+It is multiplied by `1` instead of being shrunk by a `tanh` and a weight matrix.
+
+</details>
+
+We can visualize the gates as follows:
+
+![w12_gru_internals2.png](assets/w12_gru_internals2.png "w12_gru_internals2.png")
+
+Example:
+
+```python
+rnn = nn.GRU(10, 20, 2)
+input_x = torch.randn(5, 3, 10)
+h0 = torch.randn(2, 3, 20)
+output, hn = rnn(input_x, h0)
+```
+
+#### Task 04
+
+**Description:**
+
+Define the class `GruCell` in `dl_lib/recurrent/cells.py`. It should be a `HiddenStateCell` whose class attribute `n_gates` is overridden to `3`, which gives the gate-stacked weight shapes.
+
+Create a script that trains one Elman and one GRU classifier on the full `128`-step windows, validating every `25` steps. It prints the number of steps per window and optimizer steps, then, for each cell, the validation loss at the last validation step and the validation macro F1. It shows a figure of the validation loss of both cells at the validation steps.
+
+**Acceptance criteria:**
+
+- A GRU cell is defined.
+- GRU and Elman are compared.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_recurrent/test_cells.py`, class `TestGruCellForward`. The shared classes `TestRecurrentCellInit`, `TestRecurrentCellCollectParameters`, `TestRecurrentCellTo` and `TestRecurrentCellCall` also run on the GRU cell.
+
+**Example output:**
+
+```bash
+python run.py -w 12 -t 4
+```
+
+```text
+128 steps per window, 300 AdamW steps, seed 0
+elman: final validation loss 0.914, validation macro F1 60.7%
+gru: final validation loss 0.668, validation macro F1 83.6%
+```
+
+![w12_task04_gru_training.png](assets/w12_task04_gru_training.png "w12_task04_gru_training.png")
+
+Depending on the lengths of input and output sequences, we distinguish four different architecture types:
+
+- `sequence-to-sequence` (`seq2seq`);
+- `sequence-to-vector`;
+- `vector-to-sequence`;
+- `encoder-decoder`.
+
+The sequence-to-sequence architecture passes a sequence as input, use entire output sequence:
+
+![w12_seq2seq.png](assets/w12_seq2seq.png "w12_seq2seq.png")
+
+The sequence-to-vector architecture passes sequence as input, use only the last output.
+
+![w12_seq2vec.png](assets/w12_seq2vec.png "w12_seq2vec.png")
+
+In PyTorch:
+
+```python
+class Net(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.rnn = nn.RNN(
+            input_size=1,  # Number of features in the input at each time step
+            hidden_size=32,  # Size of the hidden state (memory vector)
+            num_layers=2,  # Two stacked RNN layers
+            batch_first=True,  # When `True` the input and output tensors are provided as (batch, seq, feature) instead of (seq, batch, feature)
+        )
+        self.fc = nn.Linear(32, 1)
+
+    def forward(self, x):
+        # Initialize the hidden state with zeros
+        # Shape: (num_layers, batch_size, hidden_size)
+        h0 = torch.zeros(2, x.size(0), 32, device=x.device)
+        # x shape: (batch_size, sequence_length, input_size)
+        out, h_n = self.rnn(x, h0)
+        # out shape: (batch_size, sequence_length, hidden_size)
+        # h_n shape: (num_layers, batch_size, hidden_size)
+        # Use the hidden state from the last time step (NOTE: for a standard (non-bidirectional) RNN: out[:, -1, :] === h_n[-1, :, :])
+        out = self.fc(out[:, -1, :])  # (batch_size, hidden_size)
+        return out
+```
+
+In the vector-to-sequence architecture we pass single input, use the entire output sequence.
+
+![w12_vec2seq.png](assets/w12_vec2seq.png "w12_vec2seq.png")
+
+In the encoder-decoder architecture we pass entire input sequence, only then start using output sequence.
+
+![w12_enc_dec.png](assets/w12_enc_dec.png "w12_enc_dec.png")
+
+Whenever you face a task that requires handling sequential data, you need to be able to decide what type of recurrent architecture is the most suitable for the job. Classify each of the provided use cases to the most suitable recurrent neural network architecture.
+
+![w12_all_architectures.png](assets/w12_all_architectures.png "w12_all_architectures.png")
+
+<details>
+
+<summary>Based on a sequence of words, predict whether the sentiment is positive or negative.</summary>
+
+Sequence-to-vector.
+
+</details>
+
+<details>
+
+<summary>Translate text from Bulgarian to Greek.</summary>
+
+Encoder-decoder.
+
+</details>
+
+<details>
+
+<summary>Real-time speech recognition.</summary>
+
+Sequence-to-sequence.
+
+</details>
+
+<details>
+
+<summary>Non-real time speech recognition when the device first listens, and only then replies.</summary>
+
+Encoder-decoder.
+
+</details>
+
+<details>
+
+<summary>Image captioning: pass a representation of an image and get a caption for it.</summary>
+
+Vector-to-sequence.
+
+</details>
+
+<details>
+
+<summary>Based on the stock price in the last 30 days, predict the stock price today.</summary>
+
+Sequence-to-vector.
+
+</details>
+
+<details>
+
+<summary>Given a topic, generate text on this topic.</summary>
+
+Vector-to-sequence.
+
+</details>
+
+<details>
+
+<summary>Video classification on a frame level.</summary>
+
+Sequence-to-sequence.
+
+</details>
+
+#### Task 05
+
+**Description:**
+
+`dl_lib/recurrent/rnn.py` provides `RNN`, with the attributes `cells` and `hidden_size` (the hidden size of the top cell). Its methods are:
+
+- A constructor that takes a list of cells, bottom first.
+- `__call__` takes sequences of shape `(batch, steps, features)`. It runs the first cell over the input and every later cell over the hidden-state sequence of the layer below. It returns two things: the hidden vectors of the top layer, stacked into shape `(batch, steps, hidden)`, and a list with the final state of every layer, bottom first (an `(h, c)` pair for an LSTM layer, the hidden vector for the others).
+- `collect_parameters` lists every layer's weights, bottom first.
+- `to` moves every layer to a device and returns the same stack.
+
+In `dl_lib/recurrent/classifier.py`, `SequenceClassifier` builds on `RNN`: its constructor takes the first cell and an optional list of upper cells in the argument `upper_cells` (empty by default, which keeps the single-layer model). Its attributes `rnn` and `layers` hold the stack and its cells, and its head reads the last hidden vector of the top layer.
+
+Create a script that compares one and two GRU layers on the full `128`-step windows. It prints the validation macro F1 of the one-layer and the two-layer model, to one decimal.
+
+**Acceptance criteria:**
+
+- An RNN using GRU cells is trained.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_recurrent/test_rnn.py`, classes `TestRNNInit`, `TestRNNCall`, `TestRNNCollectParameters` and `TestRNNTo`; and `tests/test_dl_lib/test_recurrent/test_classifier.py`, classes `TestSequenceClassifierInit`, `TestSequenceClassifierCall`, `TestSequenceClassifierCollectParameters` and `TestSequenceClassifierTo` (the tests that build a stacked classifier).
+
+**Example output:**
+
+```bash
+python run.py -w 12 -t 5
+```
+
+```text
+128-step windows: validation macro F1
+  gru, 1 layer: 83.6
+  gru, 2 layers: 85.0
+```
+
+The second layer is 1.4 points higher (85.0 against 83.6). This is one run per setting, so a gap this small could be noise: read it as no clear difference under this budget.
+
+### The LSTM cell
+
+![w12_lstm_internals.png](assets/w12_lstm_internals.png "w12_lstm_internals.png")
+
+- Two hidden states:
+  - `h`: short-term state;
+  - `c`: long-term state.
+- Three inputs and outputs:
+  - current input `x`;
+  - previous short-term state;
+  - previous long-term state.
+- Three `gates`:
+  - **Forget gate:** what to remove from long-term memory.
+  - **Input gate:** what to save to long-term memory.
+  - **Output gate:** what to return at the current time step.
+
+The [documentation of PyTorch](https://docs.pytorch.org/docs/stable/generated/torch.nn.LSTMCell.html) has the formulas laid out as such:
+
+![w12_lstm_internals_torch.png](assets/w12_lstm_internals_torch.png "w12_lstm_internals_torch.png")
+
+One way of visualizing the above formulas would be this (note that below $c$ in $W_c$ is $g$ above):
+
+![w12_lstm_internals2.png](assets/w12_lstm_internals2.png "w12_lstm_internals2.png")
+
+Example:
+
+```python
+rnn = nn.LSTM(10, 20, 2)
+input_x = torch.randn(5, 3, 10)
+h0 = torch.randn(2, 3, 20)
+c0 = torch.randn(2, 3, 20)
+output, (hn, cn) = rnn(input_x, (h0, c0))
+```
+
+#### Task 06
+
+**Description:**
+
+`dl_lib/recurrent/cells.py` provides `LstmCell`, a `RecurrentCell` whose state is the pair `(h, c)`, both of shape `(batch, hidden_size)`, starting at zeros. Its class attribute `n_gates` is `4`: four gate blocks stacked as input, forget, candidate, output. Its constructor adds an optional `forget_bias` (`0.0` by default) that is written to the forget-gate slice of `bias_ih`, the entries from `hidden_size` to twice `hidden_size`.
+
+Its methods are:
+
+- `create_initial_state` returns the zero `(h, c)` pair for the batch of a step, where `h` and `c` are separate tensors.
+- `extract_hidden` returns `h`, the first element of the state.
+- `_split_gates`, a private method that takes the stacked pre-activation of shape `(batch, 4 * hidden_size)` and returns the four blocks in the order input, forget, candidate, output.
+- `forward` takes one step and an optional `(h, c)` pair. The forget gate scales the old cell state, the input gate scales a `tanh` candidate that is added to it, and the output gate scales the `tanh` of the new cell state to give the new `h`. It returns the new pair.
+
+Create a script that compares one and two LSTM layers through `RNN` (hidden size `32`, AdamW at learning rate `0.01`, `300` steps, batch size `64`, `LSTM_FORGET_BIAS` of `1.0`) on the full `128`-step windows. It prints the validation macro F1 of the one-layer and the two-layer model, to one decimal.
+
+**Acceptance criteria:**
+
+- An RNN using LSTM cells is trained.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_recurrent/test_cells.py`, classes `TestLstmCellInit`, `TestLstmCellCreateInitialState`, `TestLstmCellExtractHidden`, `TestLstmCellForward` and `TestLstmCellSplitGates`. The shared classes `TestRecurrentCellInit`, `TestRecurrentCellCollectParameters`, `TestRecurrentCellTo` and `TestRecurrentCellCall` also run on the LSTM cell. For the stacked LSTM see `tests/test_dl_lib/test_recurrent/test_rnn.py`, class `TestRNNCall` (the tests that stack LSTM layers).
+
+**Example output:**
+
+```bash
+python run.py -w 12 -t 6
+```
+
+```text
+128-step windows: validation macro F1 (%)
+  lstm, 1 layer: 86.0
+  lstm, 2 layers: 79.4
+```
+
+The two-layer model is 6.6 points lower. This is one run of a single setting (300 steps), so the deeper LSTM may simply need more steps to train. The second layer seems to hurt the LSTM here, unlike the GRU, where the gap was small.
+
+<details>
+<summary>Should I use RNN, LSTM, or GRU?</summary>
+
+- Experiment, experiment, experiment.
+- General trends:
+  - RNN is not used a lot.
+  - GRU is simpler than LSTM. It has less computation and is therefore faster.
+  - Relative performance varies per use-case. Use the simplest model that achieves the metrics you want.
+  - Stack 2 or 3 layers on top of each other. This usually works well.
+
+</details>
+
+Which of the following statements about the different types of recurrent neural networks are correct? (multiple selection)
+
+A. Plain RNN cells are able to keep a memory track of long input sequences.
+B. LSTM cells keep two hidden states: one for short-term memory and one for long-term memory.
+C. In both LSTM and GRU cells, the hidden state is not only passed as input to the next time step, but also returned (either as a copy or through an activation function) at the current time step.
+D. LSTM cells always provide better results than GRU cells because they can handle more complexity with three rather than two gates.
+
+<details>
+
+<summary>Reveal answer</summary>
+
+Answer: B, C.
+
+</details>
+
+### Task 07
+
+**Description:**
+
+Create a better performing recurrent neural network than the ones showed in class.
+
+**Acceptance criteria:**
+
+- A model report file is created.
+
+## Week 13 - Word2Vec and Attention in Sequence-to-Sequence Models
+
+### Word embeddings
+
+One way to give a word a meaning is to label it.
+
+```text
+this -> 1
+car -> 2
+is -> 3
+red -> 4
+```
+
+<details>
+<summary>What problem would arise if we try to teach a model to work with such word representations?</summary>
+
+An id says only which word it is. Ids `1723` and `1724` are as unrelated as ids `1723` and `9`.
+
+A model that starts from ids has to learn from labels alone that `"great"` and `"excellent"` behave alike.
+
+</details>
+
+Another way is to one-hot encode it.
+
+<details>
+<summary>How does one-hot encoding work?</summary>
+
+![w13_onehot.png](assets/w13_onehot.png "w13_onehot.png")
+
+</details>
+
+<details>
+<summary>What is the problem if we try to work with one-hot encoded vectors only?</summary>
+
+In a one-hot representation, any two different tokens have a dot product of 0, so they're **orthogonal** (and equally far apart).
+
+The representation itself doesn't express that, `"cat"` is more similar to `"dog"` than to `"wrench"`.
+
+Also, what if we had a very big corpus of text with many unique words - how many zeros would we have to keep?
+
+</details>
+
+<details>
+<summary>How do we refer to the number of unique words in our training data?</summary>
+
+A vocabulary.
+
+</details>
+
+<details>
+<summary>How can we solve this?</summary>
+
+Embeddings provide dense vectors whose geometry can reflect learned similarities.
+
+An embedding is a short list of numbers (eg. `100`) that the model can move, so words that appear in similar contexts can end up close together.
+
+</details>
+
+Three influential papers introduce the concept of word embeddings to the deep learning world:
+
+1. [Efficient Estimation of Word Representations in Vector Space](https://arxiv.org/abs/1301.3781)
+2. [Linguistic Regularities in Continuous Space Word Representations](https://aclanthology.org/N13-1090.pdf)
+3. [Distributed Representations of Words and Phrases and their Compositionality](https://arxiv.org/abs/1310.4546)
+
+<details>
+<summary>What is a word?</summary>
+
+A sequence of letters with at most 1 inner apostrophe.
+
+</details>
+
+<details>
+<summary>How many words is <code>"don't"?</code></summary>
+
+1
+
+</details>
+
+<details>
+<summary>How would we treat digits and punctuation?</summary>
+
+We drop them.
+
+</details>
+
+<details>
+<summary>How would we handle words that are in our test data / validation data but are not in the training data?</summary>
+
+We have a special token for them - `"unk"`. It is implicitly part of our vocabulary, too.
+
+> [!NOTE]
+> Even though it is part of the vocabulary, once we move on to training the model and generating training examples for it, we'll drop such tokens.
+
+</details>
+
+We will work with the [`WikiText-2 training split`](https://huggingface.co/datasets/mindchain/wikitext2). It is part of our directory `DATA`: `DATA/wikitext_2_raw_v1/wikitext_2_raw_v1_train.csv`.
+
+<details>
+<summary>What would our goal be?</summary>
+
+Take all words from this corpus and learn representations for them such that similar words are represented via similar vectors.
+
+We would like to create a "similarity search engine":
+
+1. We pass in `january`.
+2. The model outputs words that are closest to it (and the closeness between them and our word): united (0.62), february (0.54), april (0.52), manager (0.50)
+
+</details>
+
+<details>
+<summary>How can we measure closeness of two words?</summary>
+
+We'll use the cosine similarity between their vectors:
+
+![w13_cosine.png](assets/w13_cosine.png "w13_cosine.png")
+
+The numbers you saw above were exactly that.
+
+</details>
+
+Open the first paper.
+
+<details>
+<summary>Which section describes the two models the authors build to solve this problem - how are they called?</summary>
+
+Section 3, skip-gram and continuous bag of words.
+
+</details>
+
+<details>
+<summary>Which figure shows them side-by-side?</summary>
+
+![w13_w2vmodels.png](assets/w13_w2vmodels.png "w13_w2vmodels.png")
+
+</details>
+
+<details>
+<summary>What does the Skip-Gram model do?</summary>
+
+It takes a word and learns to predict the words around it.
+
+</details>
+
+<details>
+<summary>What does the CBOW model do?</summary>
+
+It takes the words around a position and learns to predict the one in the middle.
+
+</details>
+
+<details>
+<summary>Are Skip-Gram and CBOW two different ways to train, or two different models?</summary>
+
+Two different models. They differ in what predicts what.
+
+> [!WARNING]
+> There is no single word2vec model! We have two different model classes that can learn word representations.
+
+</details>
+
+#### The skip-gram model
+
+<details>
+<summary>Ok - now open the third paper - which figure describes the skip-gram model?</summary>
+
+![w13_w2vmodels2.png](assets/w13_w2vmodels2.png "w13_w2vmodels2.png")
+
+</details>
+
+<details>
+<summary>How does the skip-gram model in the third paper differ from the one presented in the first paper?</summary>
+
+The model in the third paper is an extension of the original Skip-gram model.
+
+This extension is faster and more accurate:
+
+![w13_w2vmodels3.png](assets/w13_w2vmodels3.png "w13_w2vmodels3.png")
+
+</details>
+
+<details>
+<summary>What is one training example for Skip-Gram?</summary>
+
+A pair: a center word and ***one*** word near it.
+
+</details>
+
+<details>
+<summary>If we had a window of 5 how many words would we take on the left of a word?</summary>
+
+5
+
+</details>
+
+<details>
+<summary>What about on the right?</summary>
+
+5
+
+</details>
+
+<details>
+<summary>So where do we get the labels from?</summary>
+
+From the training data itself!
+
+</details>
+
+<details>
+<summary>How do we refer to such a training process?</summary>
+
+This is a self-supervised process! It creates its own training targets from raw text.
+
+</details>
+
+Let's say we had the sentence `the cat sat on the mat`.
+
+<details>
+<summary>How would the first three training samples look like for a window of 1?</summary>
+
+```text
+the -> cat
+cat -> the
+cat -> sat
+```
+
+</details>
+
+<details>
+<summary>So how many training examples in total would we get from the above text?</summary>
+
+10.
+
+</details>
+
+Hmm - but in this way of looking at it rare words become a problem.
+
+<details>
+<summary>What problem would they create?</summary>
+
+We won't see them often in the training samples, hence we won't learn to predict their context properly and vice versa (we won't learn to predict them).
+
+</details>
+
+<details>
+<summary>How can we deal with this?</summary>
+
+We'll just exclude them. We will set a minimum count of $5$ and we'll exclude every word that appears less than $5$ times.
+
+</details>
+
+<details>
+<summary>What does figure 2 show?</summary>
+
+Vectors have semantics! There appears to be a vector direction that characterizes the capital of a country.
+
+![w13_sg.png](assets/w13_sg.png "w13_sg.png")
+
+1. They created 100-dim Skip-gram vectors.
+2. They performed principal component analysis (PCA) on them and got the first two components only.
+3. In the first paper we can see the math for queen and king: `V("King") - V("Man") + V("Woman") = V("Queen")`:
+
+<details>
+<summary>In which section is this?</summary>
+
+Section 1.1:
+
+![w13_sg1.png](assets/w13_sg1.png "w13_sg1.png")
+
+</details>
+
+> [!NOTE]
+> There have been studies that show that this might not be related to calculations. For example, `V("Queen")` is the nearest neighbor to the resulting vector only if you exclude `V("King")`.
+> It may just be the case that the vectors for King and Queen are close to each other and these calculations have no effect.
+
+</details>
+
+<details>
+<summary>Which equation shows the objective of the model - can you explain it?</summary>
+
+Equation 1:
+
+![w13_sgformula1.png](assets/w13_sgformula1.png "w13_sgformula1.png")
+
+We want to predict the surrounding words with high probability: for the word $w_t$ we maximize the log probability of $w_{t+j}$ in a context window $c$.
+
+</details>
+
+<details>
+<summary>What does equation 2 show?</summary>
+
+The model in a mathematical form:
+
+![w13_sgformula.png](assets/w13_sgformula.png "w13_sgformula.png")
+
+</details>
+
+We can see we have $v_{w_{I}}$
+
+<details>
+<summary>What is this?</summary>
+
+This is the input embedding for the center word.
+
+</details>
+
+<details>
+<summary>What relation does this have with our goal?</summary>
+
+This is what we learn!
+
+</details>
+
+<details>
+<summary>In the context of a CNN what part of the CNN does this matrix represent?</summary>
+
+This is the feature engineering part.
+
+</details>
+
+We also see $v^\prime_{w_{O}}$.
+
+<details>
+<summary>What is this?</summary>
+
+These are the parameters of the second linear layer. Essentially, this is feature interpretation part - a single linear layer followed by a softmax.
+
+</details>
+
+Let's name the first layer $E$ and the second layer $U$.
+
+<details>
+<summary>What is the shape of E?</summary>
+
+A single word's embedding is a vector with shape \((1,\text{embed\_dim})\) when written as a row. The full input embedding table \(E\) contains one such vector per vocabulary word, so its shape is \((V,\text{embed\_dim})\), where \(V\) is the vocabulary size.
+
+The label therefore is "plucking out" a row from $E$.
+
+</details>
+
+<details>
+<summary>What is the shape of U?</summary>
+
+`(embed_dim, num_classes/V)`
+
+</details>
+
+<details>
+<summary>What is the main problem with using the model from the second equation as is?</summary>
+
+We classify into millions of classes:
+
+![w13_sgformula3.png](assets/w13_sgformula3.png "w13_sgformula3.png")
+
+</details>
+
+<details>
+<summary>What are the two approaches the authors use to solve this?</summary>
+
+1. Hierarchical softmax.
+2. Negative sampling.
+
+</details>
+
+<details>
+<summary>How does the first one work?</summary>
+
+Instead of having all of the predictions, we arrange them in a tree and do binary classifications. After 10 layers we'd have the final prediction.
+
+![w13_hsm.png](assets/w13_hsm.png "w13_hsm.png")
+
+The flat output layer is therefore replaced by a binary tree. Each vocabulary word is a leaf; each internal node has a learned output vector.
+
+For an input word:
+
+1. Look up its input embedding \(v_{w_I}\).
+2. Follow the tree path from the root to the target word.
+   1. At each internal node, take a dot product between \(v_{w_I}\) and that node's output vector \(v'_n\), then apply a sigmoid to score the choice of left or right child.
+   2. Multiply the probabilities along the path to get the target word's probability.
+
+</details>
+
+<details>
+<summary>What is the main problem of doing it this way?</summary>
+
+We impose a prior on the classes since they become heavily dependent.
+
+The predictions of two classes in a subtree are going to be correlated.
+
+</details>
+
+The alternative used by the authors is a simplified version of the Noise Contrastive Estimation - negative sampling.
+
+<details>
+<summary>How do the authors frame the idea of NCE?</summary>
+
+![w13_nce.png](assets/w13_nce.png "w13_nce.png")
+
+</details>
+
+<details>
+<summary>Can you explain what the first addend means in equation 4?</summary>
+
+We want to increase the inner product between the input word and the output word.
+
+</details>
+
+<details>
+<summary>What does the second addend mean?</summary>
+
+1. We sample $k$ words from the corpus.
+2. We want to decrease the inner product between them and the input word representation.
+
+We want the dot product \(s = v'_{w_i}{}^\top v_{w_I}\) to be low. Then \(-s\) is high, so \(\sigma(-s)\) approaches `1`.
+
+The full negative-sample term is \(\log \sigma(-s)\), which approaches `0` as \(\sigma(-s)\) approaches `1`. So we maximize that log term (or minimize its negative). For a positive pair, we instead want \(\sigma(s)\) close to `1`.
+
+</details>
+
+Let's say we had the phrase "negative sampling" and "negative" is the input word. We want its actual context words - such as "sampling" - to score higher than randomly sampled words that are not in the context window.
+
+> [!NOTE]
+> In order for this to work, we have to assume that the words in the random sample are not in the window! Thus, often we'll have some noise as we might end up sampling a word that is in the context window of another occurrence of the input word. What if we sampled "sign" in the above example?
+
+Now, the question would be `Ok, how do we sample?`. We have two major options here: uniform sampling and unigram sampling.
+
+<details>
+<summary>How does uniform sampling work?</summary>
+
+Every word gets sampled as equally as all others.
+
+</details>
+
+<details>
+<summary>How does unigram sampling work?</summary>
+
+Sampling based on counts: if a word appears 10 times as often as another, it is about 10 times as likely to be sampled.
+
+</details>
+
+<details>
+<summary>What is the problem if we go with uniform sampling?</summary>
+
+Sampling rare words too often and common words too rarely.
+
+Essentially, the negative examples may not reflect the distribution of words the model encounters.
+
+</details>
+
+<details>
+<summary>What is the problem if we go with unigram sampling?</summary>
+
+We don't sample rare words.
+
+</details>
+
+<details>
+<summary>What do the authors go with?</summary>
+
+In their experiments they went with something in-between:
+
+![w13_sampling.png](assets/w13_sampling.png "w13_sampling.png")
+
+</details>
+
+<details>
+<summary>What do they discuss in section 2.3?</summary>
+
+Even though this distribution performs well, it still can result in sampling frequent words more often:
+
+![w13_unigram.png](assets/w13_unigram.png "w13_unigram.png")
+![w13_unigram2.png](assets/w13_unigram2.png "w13_unigram2.png")
+
+To counteract this they remove words from the training set from being sampled with a probability: $t$ is a temperature parameter, $f$ is the frequency of appearing.
+
+As the word appears more the square root goes down and the whole side goes up, i.e. it is discarded with a higher probability if it appears more often.
+
+</details>
+
+<details>
+<summary>How do we refer to frequent words that have little meaning?</summary>
+
+Stopwords!
+
+</details>
+
+##### Task 01
+
+**Description:**
+
+Define in `dl_lib.word_vectors.vocabulary`:
+
+- `tokenize`: turns a raw text into a list of lowercase words.
+- `Vocabulary`: built from a stream of tokens and a minimum count (`5` by default), which it keeps as `min_count`. It provides:
+  - ids: id `0` is the padding token `<pad>` and id `1` is the unknown token `<unk>`. The kept words follow in order of falling count, and ties keep the order of first appearance.
+  - dropped words: every word below the minimum count counts toward the unknown token. A literal `<unk>` in the stream counts toward it too and never gets an id of its own.
+  - attributes: `words` lists the word of every id, `word_to_id` maps each word to its id, and `counts` lists the count of every id (zero for the padding token).
+  - `__len__`: returns the number of ids, the two special tokens included.
+  - `encode`: maps words to ids. An unknown word maps to the unknown id, or is dropped when asked.
+  - `decode`: maps ids back to words.
+
+Define in `dl_lib.word_vectors.skipgram_data` a function `make_skipgram_pairs`. It takes the word ids of the corpus in reading order and a window. It returns every `(center, context)` pair with the context at most `window` positions from the center, as an integer tensor with one row per pair: the center in the first column and the context in the second.
+
+- The window is fixed: there is no random shrinking and no subsampling of frequent words.
+- Pairs do not wrap around the two ends of the text.
+
+Define in `dl_lib.word_vectors.functional`:
+
+- `make_negative_distribution`: turns the word counts into drawing probabilities, proportional to each count raised to a power (`0.75` by default). The ids to exclude are a parameter too, and they default to the padding and unknown ids. An excluded id gets probability zero.
+- `sample_negatives`: takes the probabilities, a batch size, a number of negatives and a seeded generator. It draws that many negative ids for every example in the batch, with replacement. The result is an integer tensor of shape `(batch, negatives)`.
+
+Create a script that first checks the preparation on the six-word text `the cat sat on the mat` with a window of 1 and a minimum count of 1. It prints the ids, the number of pairs, the contexts of `cat` and `mat`.
+
+It then reads the WikiText-2 training split and prints the number of tokens and distinct words, the vocabulary size, the share of tokens mapped to `<unk>` and the share of the text of the most frequent word next to its probability as a negative.
+
+Plot paired bars of the share of the text and the probability as a negative for the `20` most frequent words.
+
+**Acceptance criteria:**
+
+- Tokenization is implemented.
+- Skip-gram samples/pairs can be generated.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_word_vectors/test_vocabulary.py`, `tests/test_dl_lib/test_word_vectors/test_skipgram_data.py`, and `tests/test_dl_lib/test_word_vectors/test_functional.py`.
+
+**Example output:**
+
+```bash
+python run.py -w 13 -t 1
+```
+
+```text
+sample text: the cat sat on the mat
+ids: [2, 3, 4, 5, 2, 6], window: 1, pairs: 10
+  cat -> sat, the
+  mat -> the
+
+tokens: 1,694,385, distinct words: 61,887
+vocabulary: 19,965 ids
+share of tokens mapped to <unk>: 4.14%
+
+'the': 8.05% of the text, 1.97% of the negatives
+```
+
+![w13_task01_negative_sampling.png](assets/w13_task01_negative_sampling.png "w13_task01_negative_sampling.png")
+
+The word "the" makes up 8.05% of the text, but it is drawn as a negative only 1.97% of the time, so rare words are drawn more often than their count alone would allow.
+
+Let's say we use 5 negative samples.
+
+<details>
+<summary>What loss value should an untrained model give?</summary>
+
+Firstly, we need to minimize the objective:
+
+\[
+L = -\log \sigma\!\left(v'_{w_O}{}^\top v_{w_I}\right)
+- \sum_{i=1}^{k}
+\mathbb{E}_{w_i\sim P_n(w)}
+\left[
+\log \sigma\!\left(-v'_{w_i}{}^\top v_{w_I}\right)
+\right].
+\]
+
+At initialization, all the dot products are approximately zero.
+
+For the positive pair, let \(s = v'_{w_O}{}^\top v_{w_I} \approx 0\). Its loss is:
+
+\[
+-\log \sigma(s)
+\approx -\log \sigma(0)
+= -\log\left(\tfrac12\right)
+= \ln 2.
+\]
+
+For each negative sample \(i\), let \(s_i = v'_{w_i}{}^\top v_{w_I} \approx 0\). Its loss is:
+
+\[
+-\log \sigma(-s_i)
+\approx -\log \sigma(0)
+= -\log\left(\tfrac12\right)
+= \ln 2.
+\]
+
+There are five negative samples, so they contribute \(5\ln 2\). Adding the positive pair's contribution gives:
+
+\[
+L \approx \ln 2 + 5\ln 2
+= (1+5)\ln 2
+\approx 4.159.
+\]
+
+A first loss far this means something is wrong with the initialization of the parameters.
+
+</details>
+
+##### Task 02
+
+**Description:**
+
+Define in `dl_lib.word_vectors.functional`:
+
+- `negative_sampling_loss`: takes the input vectors of shape `(batch, size)`, the output vectors of the true targets of the same shape, and the output vectors of the negatives of shape `(batch, negatives, size)`. For every example, the loss is minus the log-sigmoid of the dot product with the target, minus the log-sigmoid of the negated dot product with each negative, summed over the negatives. The result is the mean over the batch.
+- `most_similar`: finds the words whose vectors point closest to the direction of a query word. It takes the table of vectors, the id of the query word and `k`, and returns `k` pairs of `(id, cosine similarity)`, most similar first.
+  - The query word and the excluded ids are never returned. The excluded ids are a parameter and default to the padding and unknown ids.
+  - When fewer than `k` words qualify, it returns fewer than `k` pairs.
+  - It does not change the table.
+
+Define in `dl_lib.word_vectors.skipgram` the class `SkipGram`. It takes a vocabulary size, an embedding size (`100` by default) and a seed. It provides:
+
+- two tables, `center_embeddings` and `context_embeddings`. The center table starts uniform within plus and minus one half over the embedding size, and the context table starts at zero.
+- `forward`: takes center ids, context ids and negative ids, and returns a dictionary with the loss under `loss`.
+- `get_embeddings`: returns a detached CPU copy of the center table.
+
+Define in `dl_lib.word_vectors.training` a function `train_word_vectors`: takes a model, an optimizer, the examples (a pair of input ids and target ids), the negative probabilities, a number of steps, a batch size, a number of negatives (`5` by default), a seed and a device. It trains on random mini-batches, drawn with replacement, with fresh negatives at every step, and returns the loss after each step. It works for any model that is called on inputs, targets and negatives and returns a `loss`.
+
+Create a script that trains Skip-Gram once on the pairs of the WikiText-2 text, built with a window of 5 after the unknown words are removed from the text, for 20000 steps with a batch size of 1024, an AdamW learning rate of 0.01, 5 negatives and seed 0. It prints the settings, the expected starting loss, the mean loss over the first 200 steps and the mean loss over the last 200 steps, plots the loss curve, prints the five nearest neighbors, with their cosine similarity, of `king`, `january` and `music`.
+
+**Acceptance criteria:**
+
+- A skip-gram model is trained.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_word_vectors/test_functional.py`, classes `TestNegativeSamplingLoss` and `TestMostSimilar`, `tests/test_dl_lib/test_word_vectors/test_skipgram.py`, classes `TestInit`, `TestForward` and `TestGetEmbeddings`, and `tests/test_dl_lib/test_word_vectors/test_training.py`, class `TestTrainWordVectors`.
+
+**Example output:**
+
+```bash
+python run.py -w 13 -t 2
+```
+
+![w13_task02_skipgram_loss.png](assets/w13_task02_skipgram_loss.png "w13_task02_skipgram_loss.png")
+
+```text
+steps: 20,000, batch size: 1024, learning rate: 0.01
+expected starting loss (1 + 5) * ln 2: 4.159
+mean loss, first 200 steps: 2.954
+mean loss, last 200 steps: 2.535
+
+king -> lawful (0.55), zabibe (0.55), anselm (0.54), earl (0.53), james (0.51)
+january -> united (0.62), february (0.54), april (0.52), manager (0.50), longyearbyen (0.49)
+music -> video (0.59), orchestra (0.57), concerts (0.56), soul (0.55), soundtrack (0.55)
+```
+
+The curve flattens near 2.5 and does not reach zero, because the negatives are random and no vector can tell every true pair from every random word.
+
+On 1.7 million words, the vectors capture some of the meaning and some of the accidents of the text.
+
+#### Continuous bag of words
+
+Read the first paper.
+
+<details>
+<summary>Explain how CBOW works for a window size of 5?</summary>
+
+1. Takes the 10 words around a position.
+2. Averages their vectors into one vector.
+3. Predicts the word in the middle from that average.
+
+![w13_cbow_exp.png](assets/w13_cbow_exp.png "w13_cbow_exp.png")
+
+</details>
+
+<details>
+<summary>Why is it called "bag"?</summary>
+
+The order of the context words is lost. The loss, the sampler and the optimizer stay the same.
+
+</details>
+
+##### Task 03
+
+**Description:**
+
+Define in `dl_lib.word_vectors.skipgram_data` a function `make_cbow_examples`: takes the word ids of the corpus and a window, and returns the contexts and the centers. Only a center with `window` words on each side gets an example, so every context holds `2 * window` ids in reading order.
+
+Define in `dl_lib.word_vectors.cbow` the class `Cbow`. It takes a vocabulary size, an embedding size (`100` by default) and a seed, and mirrors `SkipGram`. It provides:
+
+- two tables, `context_embeddings` and `center_embeddings`. The context table starts uniform within plus and minus one half over the embedding size, and the center table starts at zero.
+- `forward`: takes context ids, center ids and negative ids, and returns a dictionary with the loss under `loss`. It averages the context vectors, scores the average against the true center and the negatives, and computes the same negative sampling loss as `SkipGram`.
+- `get_embeddings`: returns a detached CPU copy of the context table, which holds the word vectors that CBOW learns.
+
+`train_word_vectors` trains `Cbow` as it trains `SkipGram`, with the contexts as inputs and the centers as targets.
+
+Create a script that trains CBOW with the same settings as Skip-Gram, including the removal of the unknown words before the windows are built (20000 steps, a batch size of 1024, an Adam learning rate of 0.01, 5 negatives, a window of 5 and seed 0). It prints the CBOW loss over the last 200 steps and the nearest neighbors of `king`, `january` and `music`, from the reference Skip-Gram vectors and from CBOW. The reference vectors are the ones shipped in `DATA/word_vectors/skipgram.pt`, not the ones your own Skip-Gram training saved, so this task runs on its own.
+
+**Acceptance criteria:**
+
+- A CBOW model is trained and compared to Skip-Gram.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_word_vectors/test_skipgram_data.py`, `tests/test_dl_lib/test_word_vectors/test_cbow.py`, `tests/test_dl_lib/test_word_vectors/test_training.py`, and `tests/test_dl_lib/test_word_vectors/test_reference.py`.
+
+**Example output:**
+
+```bash
+python run.py -w 13 -t 3
+```
+
+```text
+CBOW mean loss, last 200 steps: 1.055
+skip-gram  king -> lawful (0.55), zabibe (0.55), anselm (0.54), earl (0.53), james (0.51)
+cbow       king -> queen (0.55), throne (0.48), duchess (0.45), rossini (0.44), emperor (0.43)
+skip-gram  january -> united (0.62), february (0.54), april (0.52), manager (0.50), longyearbyen (0.49)
+cbow       january -> november (0.75), august (0.73), july (0.73), october (0.73), june (0.73)
+skip-gram  music -> video (0.59), orchestra (0.57), concerts (0.56), soul (0.55), soundtrack (0.55)
+cbow       music -> masterpieces (0.44), itunes (0.43), songs (0.43), animation (0.42), bet (0.41)
+```
+
+### Attention
+
+Attention in RNNs was introduced in this paper: <https://arxiv.org/abs/1409.0473>.
+
+To show it's added value we are going to reverse a digit string: `torch.tensor([4, 9, 8, 9, 7, 5, 8, 8, 12, 6]) -> torch.tensor([6, 12, 8, 8, 5, 7, 9, 8, 9, 4, 2])`.
+
+<details>
+<summary>How did the sequence-to-sequence model work?</summary>
+
+These models convert an input sequence to an output sequence (lengths can vary).
+
+![w13_seq2seqoverview.png](assets/w13_seq2seqoverview.png "w13_seq2seqoverview.png")
+
+</details>
+
+<details>
+<summary>Which was the classic application of such models?</summary>
+
+Machine translation.
+
+</details>
+
+<details>
+<summary>How does the encoder work?</summary>
+
+- the input to the encoder RNN is a sequence of vectors:
+  - each vector is an embedding of a word in the source language
+  - $h_2$ is a summary of all inputs seen so far - $x_1$ and $x_2$
+
+</details>
+
+<details>
+<summary>What does the encoder output?</summary>
+
+The final hidden state - $h_m$. It is the representation / best features / condensed representation obtained from the full input sequence.
+
+Ideally it should capture all of the information in the sentence.
+
+</details>
+
+<details>
+<summary>How does the decoder work?</summary>
+
+- The decoder's initial state / memory $s_0$ is the final state of the encoder ($s_0 = h_m$).
+- It acts as a text generator.
+- At each step it generates one word and the generated word becomes the next input.
+
+</details>
+
+<details>
+<summary>What is the main problem of such a design?</summary>
+
+The decoder does not directly see the work of the encoder.
+
+Essentially, The final state of the encoder is incapable of compressing long inputs.
+
+</details>
+
+With attention the decoder knows where to focus. Let's see it in the paper.
+
+<details>
+<summary>What does figure 1 show?</summary>
+
+It compares the decoder's current state $s_0$ with each of the $h$ vectors to perform weighted averaging.
+
+Each weight is between 0 and 1: $\alpha_i = \text{align}(h_i,s_o)$
+
+- Large weight means the hidden state and the current decoder state are highly related.
+- The encoder has a total of $m$ state vectors.
+  - each one gets a weight $a_i$. All weights add up to 1.
+
+</details>
+
+<details>
+<summary>Where does the paper show how weights are calculated?</summary>
+
+In the appendix 1.2.
+
+![w13_attention_viz3.png](assets/w13_attention_viz3.png "w13_attention_viz3.png")
+
+![w13_attention_viz.png](assets/w13_attention_viz.png "w13_attention_viz.png")
+
+1. We concatenate $h_i$ and $s_0$.
+2. We then move this vector with a matrix $W$.
+3. The resulting vector is activated using a hyperbolic tangent.
+4. We do a dot product between that activated vector and another vector $V$.
+5. The result is the weight scalar.
+
+- $V$ and $W$ are the trainable parameters.
+- They are randomly initialized and learned via gradient decent.
+- They are shared among the align functions. One V vector and W matrix per model!
+
+After computing the weights we normalize them via softmax to add to 1. Optimal weights is what we are aiming for.
+
+The weights are different for each hidden state we use, hence the context vectors are different for each hidden state of the decoder.
+
+</details>
+
+<details>
+<summary>What do we do after we have the weights?</summary>
+
+We compute the context vector: $c_0 = \alpha_1 h_1 + \dotsb + \alpha_m h_m$
+
+![w13_attention_viz4.png](assets/w13_attention_viz4.png "w13_attention_viz4.png")
+
+- We have one such context vector for every hidden state of the decoder.
+- So once we get $s_1$, we can see that:
+  - it is a function of $c_0$
+  - which is a function of all hidden states of the encoder.
+  - Therefore $s_1$ knows everything in the encoder.
+  - ![w13_attention_viz2.png](assets/w13_attention_viz2.png "w13_attention_viz2.png")
+
+</details>
+
+<details>
+<summary>What is the total number of <code>alpha</code>s we have computed?</summary>
+
+- To compute one vector $c_j$, we compute $m$ weights: $\alpha_1 \dotsb \alpha_m$.
+- If the decoder has $t$ steps, we compute a total of $mt$ weights.
+
+</details>
+
+<details>
+<summary>What would the time complexity be if did not have attention?</summary>
+
+It would be linear: $O(m + t)$.
+
+</details>
+
+#### Task 04
+
+**Description:**
+
+Define in `dl_lib.seq2seq.data`:
+
+- the ids `PAD_ID` (`0`), `BOS_ID` (`1`) and `EOS_ID` (`2`), then the digits `0` to `9` as ids `3` to `12`, so `VOCABULARY_SIZE` is `13`. `LENGTH_BANDS` are `(4, 8)`, `(9, 16)` and `(17, 24)`.
+- `make_digit_strings`: takes a count, a seed and a minimum and a maximum length (`4` and `24`). It returns that many distinct digit strings, with lengths between the bounds, in a way that depends only on the seed.
+- `make_reversal_split`: takes digit strings and a maximum length. It returns a `ReversalSplit` with padded `sources`, their true `lengths`, `decoder_inputs` (`<bos>` plus the reversed digits) and `targets` (the reversed digits plus `<eos>`). The decoder side is one step longer than the source side.
+- `make_reversal_splits`: takes the three sizes and a seed. It cuts one pool of strings into disjoint splits.
+- `format_tokens`: turns ids into readable text (`<bos>`, `<eos>` and digits).
+
+Define in `dl_lib.seq2seq.model` the class `EncoderDecoder`. It takes an embedding size (`32`), a hidden size (`128`), an `attention` flag (`False` by default) and a seed. It provides:
+
+- `source_embeddings` and `target_embeddings`: tables of vectors, with a zero row for the padding id.
+- `encoder`: a `torch.nn.GRU` (batch first) over the source embeddings.
+- `decoder`: a `torch.nn.GRUCell` that reads the previous token's embedding together with a context vector.
+- `output_layer`: a linear layer from the decoder state joined with the context to one score per token.
+- `encode`: returns all encoder states and the state after the last real digit of each string, not the one after the padding.
+- `forward`: takes padded sources, true lengths, decoder inputs and optional targets. The decoder starts from the final real encoder state, and with the flag off it receives that same state as its context at every step. It returns the logits and, when targets are given, the cross-entropy loss that ignores padding.
+- `generate`: takes sources and true lengths. It starts every string from `<bos>` and feeds the greedy prediction back. Each string stops at its first `<eos>`, which stays in the output, and the positions after it hold `<pad>`. A string that never writes `<eos>` runs for the maximum number of steps (`25` by default). It returns the tokens in a `(batch, steps)` tensor.
+- seed: a seed fixes every draw.
+
+Define in `dl_lib.seq2seq.scoring`:
+
+- `exact_match`: takes generated tokens and targets. A string is a hit only when its tokens up to and including the target's first `<eos>` equal the target. Whatever follows that `<eos>` is ignored.
+- `score_exact_match`: takes a model and a split, generates in chunks and returns one hit per string.
+- `exact_match_by_band`: takes the hits, the lengths and the bands. It returns the share of hits in each band (`nan` for an empty band).
+
+Define in `dl_lib.seq2seq.training` `train_encoder_decoder`: it takes a model, an optimizer, the training split, a number of steps, a batch size (`64`), a seed, an optional maximum gradient norm and an optional validation split with an interval. It trains on seeded shuffled batches with teacher forcing and returns the lists `loss` and `grad_norm` (one value per step) and `validation_step` and `validation_exact_match`.
+
+Create a script that prints the source, decoder input and target of a length-5 training string. It overfits a tiny batch of 32 training strings for 300 steps with the fixed context, and prints the first and last loss and the exact match on that batch. It then decodes three of those strings from `<bos>`. It does not train a full model.
+
+**Acceptance criteria:**
+
+- The decoder input is `<bos>` plus the reversed source, and the target is the reversed source plus `<eos>`.
+- No string is in two splits.
+- Tokens after a string's true length do not change its logits.
+- An early, a late or a missing `<eos>` makes a prediction wrong.
+- A tiny batch can be memorized: the loss falls and the exact match on that batch rises to 100%.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_seq2seq/test_data.py`, `tests/test_dl_lib/test_seq2seq/test_model.py`, `tests/test_dl_lib/test_seq2seq/test_scoring.py`, and `tests/test_dl_lib/test_seq2seq/test_training.py`.
+
+**Example output:**
+
+```bash
+python run.py -w 13 -t 4
+```
+
+```text
+source        5 2 8 8 8
+decoder input <bos> 8 8 8 2 5
+target        8 8 8 2 5 <eos>
+
+batch (32 sequences, 300 steps): loss 2.568 -> 0.013, exact match 100.0%
+  source    (10) 1 6 5 6 4 2 5 5 9 3
+  expected        3 9 5 5 2 4 6 5 6 1 <eos>
+  generated       3 9 5 5 2 4 6 5 6 1 <eos>
+  source    (14) 4 2 3 2 6 8 2 2 8 2 0 4 9 2
+  expected        2 9 4 0 2 8 2 2 8 6 2 3 2 4 <eos>
+  generated       2 9 4 0 2 8 2 2 8 6 2 3 2 4 <eos>
+  source    (23) 9 2 2 9 4 4 7 2 5 8 6 6 7 1 5 2 1 7 4 3 0 7 6
+  expected        6 7 0 3 4 7 1 2 5 1 7 6 6 8 5 2 7 4 4 9 2 2 9 <eos>
+  generated       6 7 0 3 4 7 1 2 5 1 7 6 6 8 5 2 7 4 4 9 2 2 9 <eos>
+```
+
+<details>
+<summary>Why must the padding get a weight of exactly 0?</summary>
+
+A batch pads short strings. Padded positions hold no digit, so they must not take any of the weight, or the context would depend on how much padding a string happens to have. The scores of the padding are set to minus infinity before the softmax.
+
+</details>
+
+<details>
+<summary>What might the weights look like once the model has learned to reverse?</summary>
+
+An anti-diagonal is the natural answer. At the first output step the weight sits on the last source position, then on the one before, down to the first. Because the query is the previous hidden state, which has already read the digit just written, the peak can lag by one step.
+
+</details>
+
+#### Task 05
+
+**Description:**
+
+Define in `dl_lib.seq2seq.attention`:
+
+- `masked_softmax`: takes one score per source position and the true lengths. It returns weights that sum to 1 over the real positions of a string and are exactly 0 on the padding.
+- `AdditiveAttention`: takes the hidden size. It provides `query_layer` and `key_layer` (linear layers; the key layer has a bias) and `score_layer` (linear to one score). `forward` takes a query, the encoder states and the true lengths, and returns the context (the weighted sum of the real states) and the weights.
+
+`EncoderDecoder` with `attention=True` keeps the scorer as `scorer` (`None` otherwise). At every step the decoder's previous hidden state queries the encoder states, and the context from the scorer goes through the same decoder input as the fixed context does. `forward` and `generate` also return the attention weights. The scorer is built after every other layer, with its own seed, so a model with and without attention have the same shared weights.
+
+Create a script that trains the attention model for a short run (`1500` steps) with seed 0 and the training settings of the protocol above. It prints the final loss, the validation exact match overall and a decoded length-8 validation string. It prints the sums of the weights per output step and the most attended source position per output step, and saves the weights of that string as a heat map (source position by output step) to `assets/w13_task05_attention_map.png`.
+
+**Acceptance criteria:**
+
+- An RNN with attention is trained.
+
+**Test cases:**
+
+See `tests/test_dl_lib/test_seq2seq/test_attention.py`, and `tests/test_dl_lib/test_seq2seq/test_model.py`.
+
+**Example output:**
+
+```bash
+python run.py -w 13 -t 5
+```
+
+```text
+attention, short run: loss 0.007, validation exact match 94.8%
+  source    ( 8) 4 6 9 4 2 0 3 0
+  expected        0 3 0 2 4 9 6 4 <eos>
+  generated       0 3 0 2 4 9 6 4 <eos>
+weights sum per output step: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+most attended source position per output step: [7, 7, 6, 5, 4, 3, 2, 1, 0]
+```
+
+![w13_task05_attention_map.png](assets/w13_task05_attention_map.png "w13_task05_attention_map.png")
+
+#### Task 06
+
+**Description:**
+
+Create a script that trains the model without attention and the model with attention for the full `6000` steps, with the training settings of the protocol above on seed 0, from the same data. It prints the exact match on the validation strings per length band and overall for both models, with a difference row (attention minus fixed context, in percentage points), and plots grouped bars of the same numbers.
+
+**Acceptance criteria:**
+
+- The models with and without attention are trained under the same conditions and compared by length band.
+
+**Example output:**
+
+```bash
+python run.py -w 13 -t 6
+```
+
+```text
+validation exact match (%), seed 0
+                     4-8    9-16   17-24     all
+  fixed context     98.8    71.8     3.7    50.8
+  attention         99.2    99.7    98.8    99.2
+  difference        +0.4   +28.0   +95.0   +48.4
+```
+
+![w13_task06_exact_match_by_band.png](assets/w13_task06_exact_match_by_band.png "w13_task06_exact_match_by_band.png")
+
