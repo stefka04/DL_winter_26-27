@@ -29,8 +29,7 @@ def main() -> int:
     x_val = torch.linspace(-3.0, 2.5, 100)
     y_val = f(x_val)
     axis.plot(x_val, y_val, label="f(x) = x^4 + x^3 - 5x^2")
-    axis.plot(opt_x, opt_y, label="SGD (momentum=0.0)")
-    axis.scatter(opt_x, opt_y, s=10)
+    axis.plot(opt_x, opt_y, marker="o", markersize=4, label="SGD (momentum=0.0)")
     axis.legend()
     axis.set_title("Plain SGD trajectory trapped in a local minimum")
     axis.set_xlabel("x")
@@ -39,5 +38,5 @@ def main() -> int:
 
     plt.show()
 
-    # figure.savefig("results/w06_task03_plain_sgd_trapped_in_local_min.png")
+    figure.savefig("results/w06_task03_plain_sgd_trapped_in_local_min.png")
     return 0
