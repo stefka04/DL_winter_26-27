@@ -24,7 +24,7 @@ def main() -> int:
         y.backward()
         sgd.step()
 
-    print(f"Plain SGD final x: {x.item():.4f}, f(x) = {opt_y[steps - 1]:.4f}")
+    print(f"Plain SGD final x: {opt_x[-1]:.4f}, f(x) = {opt_y[-1]:.4f}")
     figure, axis = plt.subplots()
     x_val = torch.linspace(-3.0, 2.5, 100)
     y_val = f(x_val)

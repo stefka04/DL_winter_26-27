@@ -11,7 +11,7 @@ class Optimizer(ABC):
     def zero_grad(self):
         for p in self.params:
             if p.grad is not None:
-                p.grad = torch.tensor(torch.zeros_like(p))
+                p.grad = torch.zeros_like(p)
 
     @abstractmethod
     def step(self) -> None:  # pragma: no cover
