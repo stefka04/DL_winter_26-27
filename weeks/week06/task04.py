@@ -74,9 +74,7 @@ def main() -> int:
     sgd_with_momentum = SGD([x_with_momentum], lr=0.02, momentum=0.9)
     res_x_with_momentum = []
     res_y_with_momentum = []
-    train(
-        x_with_momentum, sgd_with_momentum, res_x_with_momentum, res_y_with_momentum
-    )
+    train(x_with_momentum, sgd_with_momentum, res_x_with_momentum, res_y_with_momentum)
 
     print(
         f"Momentum SGD final x: {res_x_with_momentum[-1]:.4f}, f(x) = {res_y_with_momentum[-1]:.4f}"
