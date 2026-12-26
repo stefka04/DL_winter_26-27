@@ -36,8 +36,8 @@ def plotComparisonBetweenOpts() -> None:
     axis.set_ylabel("x")
     figure.tight_layout()
 
+    # figure.savefig("results/w06_task07_rmsprop_vs_adagrad_with_spike.png")
     plt.show()
-    figure.savefig("results/w06_task07_rmsprop_vs_adagrad_with_spike.png")
 
 
 def optimize(
@@ -45,7 +45,7 @@ def optimize(
     opt: AdaGrad | RMSprop,
     withSpike: bool = False,
     withNoise: bool = False,
-    steps: int =150
+    steps: int = 150,
 ) -> list:
     opt_x = []
     for i in range(steps):
@@ -79,7 +79,9 @@ def plotComparisonBetweenNoisyGradients() -> None:
 
     x_with_noise = torch.tensor([5.0], requires_grad=True)
     rmsprop_with_noise = RMSprop([x_with_noise], lr=0.1)
-    opt_x_with_noise = optimize(x_with_noise, rmsprop_with_noise, withNoise=True, steps=100)
+    opt_x_with_noise = optimize(
+        x_with_noise, rmsprop_with_noise, withNoise=True, steps=100
+    )
     print(f"RMSprop (noisy gradient) final x: {opt_x_with_noise[-1]:.4f}")
 
     figure, axis = plt.subplots()
@@ -99,8 +101,8 @@ def plotComparisonBetweenNoisyGradients() -> None:
     axis.set_ylabel("x")
     figure.tight_layout()
 
+    # figure.savefig("results/w06_task07_rmsprop_jitters_under_noisy_gradients.png")
     plt.show()
-    figure.savefig("results/w06_task07_rmsprop_jitters_under_noisy_gradients.png")
 
 
 def main() -> int:
