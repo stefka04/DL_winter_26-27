@@ -1,5 +1,3 @@
-from math import sqrt
-
 import torch
 
 from dl_lib.optim.optimizer import Optimizer
@@ -30,7 +28,9 @@ class AdaGrad(Optimizer):
             for idx, p in enumerate(self.params):
                 if p.grad is not None:
                     self.accumulators[idx] += p.grad**2
-                    p -= self.lr * (p.grad / sqrt(self.accumulators[idx]) + self.eps)
+                    p -= self.lr * (
+                        p.grad / (torch.sqrt(self.accumulators[idx]) + self.eps)
+                    )
 
 
 class RMSprop(Optimizer):
@@ -54,7 +54,9 @@ class RMSprop(Optimizer):
                         self.alpha * self.accumulators[idx]
                         + (1 - self.alpha) * p.grad**2
                     )
-                    p -= self.lr * (p.grad / (sqrt(self.accumulators[idx]) + self.eps))
+                    p -= self.lr * (
+                        p.grad / (torch.sqrt(self.accumulators[idx]) + self.eps)
+                    )
 
 
 class Adam(Optimizer):
@@ -92,4 +94,35 @@ class Adam(Optimizer):
                 m_hat = self.m[idx] / (1 - self.beta1**self.t)
                 v_hat = self.v[idx] / (1 - self.beta2**self.t)
 
-                p -= self.lr * (m_hat / (sqrt(v_hat) + self.eps))
+                p -= self.lr * (m_hat / (torch.sqrt(v_hat) + self.eps))
+
+
+class AdamW(Adam):
+    def __init__(
+        self,
+        params: list[torch.Tensor],
+        lr: float,
+        beta1: float = 0.9,
+        beta2: float = 0.999,
+        eps: float = 1e-8,
+        weight_decay: float = 0.0,
+    ):
+        super().__init__(params, lr, beta1, beta2, eps, weight_decay)
+
+    def step(self) -> None:
+        self.t += 1
+        with torch.no_grad():
+            for idx, p in enumerate(self.params):
+                self.m[idx] = self.beta1 * self.m[idx]
+                self.v[idx] = self.beta2 * self.v[idx]
+                if p.grad is not None:
+                    self.m[idx] += (1 - self.beta1) * p.grad
+                    self.v[idx] += (1 - self.beta2) * p.grad**2
+
+                m_hat = self.m[idx] / (1 - self.beta1**self.t)
+                v_hat = self.v[idx] / (1 - self.beta2**self.t)
+
+                p.copy_(
+                    (1 - self.lr * self.weight_decay) * p
+                    - self.lr * (m_hat / (torch.sqrt(v_hat) + self.eps))
+                )
