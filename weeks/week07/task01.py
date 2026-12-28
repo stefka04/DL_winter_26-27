@@ -23,6 +23,14 @@ def mse(y_true: torch.Tensor, y_pred: torch.Tensor) -> torch.Tensor:
     return torch.mean((y_pred - y_true) ** 2)
 
 
+def eval(model: Module, x: torch.Tensor, y_true: torch.Tensor) -> float:
+    model.eval()
+    with torch.no_grad():
+        y_pred = model(x)
+        loss = mse(y_true, y_pred)
+        return loss.item()
+
+
 def train(
     model: Module,
     opt: Optimizer,
@@ -32,8 +40,8 @@ def train(
     y_test: torch.Tensor,
     epochs: int = 300,
 ):
-    train_losses = []
-    test_losses = []
+    train_losses = [eval(model, x_train, y_train)]
+    test_losses = [eval(model, x_test, y_test)]
 
     for _ in range(epochs):
         model.train()
@@ -45,12 +53,8 @@ def train(
 
         opt.step()
 
-        train_losses.append(loss.item())
-        with torch.no_grad():
-            model.eval()
-            y_pred = model(x_test)
-            loss = mse(y_test, y_pred)
-            test_losses.append(loss.item())
+        train_losses.append(eval(model, x_train, y_train))
+        test_losses.append(eval(model, x_test, y_test))
 
     return train_losses, test_losses
 
@@ -76,6 +80,7 @@ def main() -> int:
     x_train, y_train = create_dataset(20, true_w, data_generator)
     x_test, y_test = create_dataset(200, true_w, data_generator)
 
+    torch.manual_seed(42)
     mlp = Sequential(
         LinearLayer(10, 64), Tanh(), LinearLayer(64, 64), Tanh(), LinearLayer(64, 1)
     )
