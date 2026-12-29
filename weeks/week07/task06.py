@@ -1,7 +1,7 @@
 import matplotlib.pyplot as plt
 import torch
 
-from dl_lib.nn.ll import BatchNorm1d
+from dl_lib.nn.normalization import BatchNorm1d
 
 
 def main() -> int:

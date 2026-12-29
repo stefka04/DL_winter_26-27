@@ -2,7 +2,7 @@ import unittest
 
 import torch
 
-from dl_lib.nn.ll import BatchNorm1d  # , LayerNorm
+from dl_lib.nn.normalization import BatchNorm1d  # , LayerNorm
 
 # from dl_lib.nn.normalization import BatchNorm2d, GroupNorm2d
 
