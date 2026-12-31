@@ -140,7 +140,7 @@ def main() -> int:
     data_generator = torch.Generator().manual_seed(100)
 
     true_w = torch.randn(10, 1, generator=true_w_generator)
-    x_train, y_train = create_dataset(20, true_w, data_generator)
+    x_train, y_train = create_dataset(50, true_w, data_generator) # increase train data size
     x_test, y_test = create_dataset(200, true_w, data_generator)
     torch.manual_seed(42)
     y_pred_baseline = y_train.mean()
